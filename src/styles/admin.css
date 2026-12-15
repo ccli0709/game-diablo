@@ -1,0 +1,512 @@
+/* 滿版瀏覽器後台管理系統（脫離 430px 手機外殼） */
+.admin-shell {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  background: #100d0c;
+  color: #e9dfd0;
+  display: flex;
+  flex-direction: column;
+  z-index: 1000;
+  overflow: hidden;
+  user-select: text;
+}
+
+.admin-topbar {
+  height: 58px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 20px;
+  background: #181311;
+  border-bottom: 2px solid #352a24;
+  flex-shrink: 0;
+}
+
+.admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.admin-brand h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  color: #f4c542;
+}
+
+.admin-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-toast {
+  position: fixed;
+  top: 68px;
+  right: 24px;
+  background: #1d3522;
+  border: 2px solid #51cf66;
+  color: #d3f9d8;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 800;
+  z-index: 1200;
+}
+
+.admin-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.admin-sidebar {
+  width: 220px;
+  background: #15110f;
+  border-right: 2px solid #2c221d;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.adm-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 12px;
+  background: transparent;
+  border: 1.5px solid transparent;
+  color: #a99b88;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+.adm-nav:hover {
+  background: #1f1916;
+  color: #efe6d8;
+}
+
+.adm-nav.active {
+  background: #2b1d17;
+  border-color: #ff6b1a;
+  color: #ffd8be;
+}
+
+.admin-main {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 18px 22px;
+}
+
+.admin-split {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 18px;
+  min-height: 100%;
+}
+
+.admin-list-col,
+.admin-form-col {
+  background: #171210;
+  border: 2px solid #302620;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-form-col.standalone {
+  max-width: 680px;
+}
+
+.col-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 900;
+  color: #ff6b1a;
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid #2e241f;
+}
+
+.admin-item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  max-height: calc(100vh - 180px);
+}
+
+.adm-list-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 10px;
+  background: #1e1815;
+  border: 1.5px solid #2e251f;
+  cursor: pointer;
+}
+
+.adm-list-row:hover {
+  border-color: #6b5344;
+}
+
+.adm-list-row.active {
+  background: #2d1e17;
+  border-color: #ff6b1a;
+}
+
+.row-title {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.row-sub {
+  font-size: 11px;
+  color: #9e9180;
+  margin-top: 2px;
+}
+
+.tex-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  background: #213825;
+  border: 1px solid #51cf66;
+  color: #b2f2bb;
+}
+
+.adm-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.adm-grid-2 label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbbda6;
+}
+
+.adm-grid-2 label.span-2 {
+  grid-column: span 2;
+}
+
+.adm-grid-2 label.checkbox-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding-top: 18px;
+}
+
+.adm-grid-2 input[type='text'],
+.adm-grid-2 input[type='number'],
+.adm-grid-2 input:not([type]),
+.adm-grid-2 select {
+  background: #0f0c0a;
+  border: 1.5px solid #45372f;
+  color: #f0e6d2;
+  padding: 7px 9px;
+  font-size: 13px;
+}
+
+.adm-grid-2 input:disabled {
+  opacity: 0.55;
+}
+
+.color-group {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.color-group input[type='color'] {
+  width: 48px;
+  height: 34px;
+  border: 1.5px solid #45372f;
+  background: #0f0c0a;
+  cursor: pointer;
+}
+
+.sprite-editor-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  background: #120e0c;
+  border: 2px dashed #4a3b32;
+  padding: 14px;
+}
+
+.sprite-info {
+  flex: 1;
+}
+
+.sprite-info strong {
+  font-size: 13px;
+  color: #f4c542;
+}
+
+.sprite-info p {
+  font-size: 12px;
+  color: #9e9180;
+  margin: 4px 0 10px;
+}
+
+.sprite-btns {
+  display: flex;
+  gap: 8px;
+}
+
+.sprite-preview {
+  width: 148px;
+  height: 148px;
+  background: repeating-conic-gradient(#1f1916 0% 25%, #16110f 0% 50%) 50% / 16px 16px;
+  border: 2px solid #3c3029;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #7d7061;
+  font-size: 11px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.sprite-preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.adm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #241c18;
+  border: 2px solid #524136;
+  color: #eee4d4;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.adm-btn.small {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.adm-btn.primary {
+  background: #3d2217;
+  border-color: #ff6b1a;
+  color: #ffd8be;
+}
+
+.adm-btn.danger {
+  border-color: #8c2828;
+  color: #ff9c9c;
+}
+
+.adm-btn.overlay-on {
+  background: #14324f;
+  border-color: #4dabf7;
+  color: #d0ebff;
+}
+
+.adm-hint {
+  font-size: 12px;
+  color: #9e9180;
+  line-height: 1.6;
+}
+
+/* 手機瀏覽器攔截警告頁 */
+.admin-mobile-block {
+  position: fixed;
+  inset: 0;
+  background: #0d0a09;
+  color: #f0e6d2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 28px;
+  text-align: center;
+  gap: 14px;
+  z-index: 2000;
+}
+
+.admin-mobile-block .block-icon {
+  color: #ff6b1a;
+}
+
+.admin-mobile-block h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.admin-mobile-block p {
+  margin: 0;
+  font-size: 13px;
+  color: #a89b88;
+  line-height: 1.6;
+  max-width: 340px;
+}
+
+/* 遊戲內自訂貼圖顯示樣式 */
+.enemy-custom-sprite-wrap {
+  width: 220px;
+  height: 230px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.enemy-custom-sprite {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.85));
+}
+
+.fp-custom-tex {
+  max-width: 148px;
+  max-height: 128px;
+  object-fit: contain;
+}
+
+.fp-custom-tex.off {
+  max-width: 136px;
+  max-height: 120px;
+}
+
+/* 頂欄後台按鈕 */
+.admin-entry-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #1f1713;
+  border: 1.5px solid #4a3a30;
+  color: #cbbda6;
+  width: 26px;
+  height: 24px;
+  cursor: pointer;
+}
+
+.admin-entry-btn:hover {
+  border-color: #ff6b1a;
+  color: #ffd8be;
+}
+
+/* 程式碼對照表與點擊複製標籤 */
+.col-head-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.code-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #110e0d;
+  border: 1.5px solid #453a32;
+  color: #8cc8ff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.code-chip-btn:hover {
+  border-color: #8cc8ff;
+  background: #19222c;
+}
+
+.codemap-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #0f0c0a;
+  border: 1.5px solid #45372f;
+  padding: 4px 8px;
+  color: #9e9180;
+}
+
+.codemap-search input {
+  background: transparent;
+  border: none;
+  color: #f0e6d2;
+  font-size: 12px;
+  outline: none;
+  width: 220px;
+}
+
+.codemap-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.codemap-group-title {
+  font-size: 12px;
+  font-weight: 900;
+  color: #f4c542;
+  margin-bottom: 6px;
+}
+
+.codemap-table {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.codemap-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  background: #1c1613;
+  border: 1.5px solid #332923;
+  padding: 10px 12px;
+}
+
+.codemap-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.codemap-screen {
+  font-size: 13px;
+  font-weight: 800;
+  color: #efe5d5;
+}
+
+.codemap-desc {
+  font-size: 11px;
+  color: #9e9180;
+  margin-top: 3px;
+  line-height: 1.45;
+}
+
+.codemap-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
