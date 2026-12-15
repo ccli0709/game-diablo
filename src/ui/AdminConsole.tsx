@@ -16,6 +16,7 @@ import {
   Copy,
   Check,
 } from 'lucide-react';
+import { exportEnemyTexture } from '../core/enemies.ts';
 import {
   isMobileBrowser,
   resetAdminConfig,
@@ -528,6 +529,27 @@ export const AdminConsole: React.FC<Props> = ({
                             }}
                           />
                         </label>
+                        <button
+                          type="button"
+                          className="adm-btn"
+                          onClick={() => {
+                            void exportEnemyTexture(selectedEnemy, 'svg');
+                            showToast(`已匯出 ${selectedEnemy.id}.svg`);
+                          }}
+                        >
+                          <Download size={14} /> 匯出 SVG
+                        </button>
+                        <button
+                          type="button"
+                          className="adm-btn"
+                          onClick={() => {
+                            void exportEnemyTexture(selectedEnemy, 'png').then(() =>
+                              showToast(`已匯出 ${selectedEnemy.id}.png`)
+                            );
+                          }}
+                        >
+                          <Download size={14} /> 匯出 PNG
+                        </button>
                         {selectedEnemy.customSprite && (
                           <button
                             className="adm-btn danger"

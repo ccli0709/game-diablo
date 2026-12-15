@@ -1,4 +1,4 @@
-/* 滿版瀏覽器後台管理系統（脫離 430px 手機外殼） */
+﻿/* 滿版瀏覽器後台管理系統（脫離 430px 手機外殼） */
 .admin-shell {
   position: fixed;
   inset: 0;
@@ -32,7 +32,7 @@
 
 .admin-brand h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 900;
   letter-spacing: 0.5px;
   color: #f4c542;
@@ -52,7 +52,7 @@
   border: 2px solid #51cf66;
   color: #d3f9d8;
   padding: 8px 14px;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
   z-index: 1200;
 }
@@ -82,7 +82,7 @@
   background: transparent;
   border: 1.5px solid transparent;
   color: #a99b88;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
   text-align: left;
   cursor: pointer;
@@ -131,7 +131,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 900;
   color: #ff6b1a;
   padding-bottom: 8px;
@@ -166,18 +166,18 @@
 }
 
 .row-title {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
 }
 
 .row-sub {
-  font-size: 11px;
+  font-size: 13px;
   color: #9e9180;
   margin-top: 2px;
 }
 
 .tex-badge {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   padding: 2px 6px;
   background: #213825;
@@ -195,7 +195,7 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   color: #cbbda6;
 }
@@ -219,7 +219,7 @@
   border: 1.5px solid #45372f;
   color: #f0e6d2;
   padding: 7px 9px;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .adm-grid-2 input:disabled {
@@ -255,12 +255,12 @@
 }
 
 .sprite-info strong {
-  font-size: 13px;
+  font-size: 15px;
   color: #f4c542;
 }
 
 .sprite-info p {
-  font-size: 12px;
+  font-size: 14px;
   color: #9e9180;
   margin: 4px 0 10px;
 }
@@ -279,7 +279,7 @@
   align-items: center;
   justify-content: center;
   color: #7d7061;
-  font-size: 11px;
+  font-size: 13px;
   flex-shrink: 0;
   overflow: hidden;
 }
@@ -297,7 +297,7 @@
   background: #241c18;
   border: 2px solid #524136;
   color: #eee4d4;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 800;
   padding: 6px 12px;
   cursor: pointer;
@@ -305,7 +305,7 @@
 
 .adm-btn.small {
   padding: 4px 8px;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .adm-btn.primary {
@@ -326,7 +326,7 @@
 }
 
 .adm-hint {
-  font-size: 12px;
+  font-size: 14px;
   color: #9e9180;
   line-height: 1.6;
 }
@@ -353,13 +353,13 @@
 
 .admin-mobile-block h1 {
   margin: 0;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 900;
 }
 
 .admin-mobile-block p {
   margin: 0;
-  font-size: 13px;
+  font-size: 15px;
   color: #a89b88;
   line-height: 1.6;
   max-width: 340px;
@@ -426,7 +426,7 @@
   border: 1.5px solid #453a32;
   color: #8cc8ff;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   padding: 3px 8px;
   cursor: pointer;
@@ -451,7 +451,7 @@
   background: transparent;
   border: none;
   color: #f0e6d2;
-  font-size: 12px;
+  font-size: 14px;
   outline: none;
   width: 220px;
 }
@@ -463,7 +463,7 @@
 }
 
 .codemap-group-title {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 900;
   color: #f4c542;
   margin-bottom: 6px;
@@ -491,13 +491,13 @@
 }
 
 .codemap-screen {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
   color: #efe5d5;
 }
 
 .codemap-desc {
-  font-size: 11px;
+  font-size: 13px;
   color: #9e9180;
   margin-top: 3px;
   line-height: 1.45;

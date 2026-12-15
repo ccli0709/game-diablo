@@ -316,8 +316,7 @@ export const App: React.FC = () => {
         <div className="hands-region-wrap">
           <CodeTag enabled={showCode} label="第一人稱雙手" path="src/renderer/FirstPersonHands.tsx" position="tl" />
           <FirstPersonHands
-            mainHand={game.equipped.mainHand}
-            offHand={game.equipped.offHand}
+            equipped={game.equipped}
             walkScroll={game.walkScroll}
             isWalking={isWalking}
             swingAnim={game.playerSwingAnim}

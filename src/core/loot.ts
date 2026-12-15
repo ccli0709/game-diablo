@@ -639,4 +639,95 @@ export function detectBuildStyle(
       id: 'greatsword',
       name: '巨刃破甲流',
       bonusDesc: '傷害 +22%，暴傷強化',
-      atkMult: 1
+      atkMult: 1.22,
+      speedMult: 0.88,
+      blockBonus: 4,
+      critBonus: 6,
+      fireBonus: 0,
+    };
+  }
+  if (m === 'staff') {
+    return {
+      id: 'arcane',
+      name: '深淵秘法流',
+      bonusDesc: '火傷 +25%，暴擊 +10%',
+      atkMult: 1.15,
+      speedMult: 1.0,
+      blockBonus: 0,
+      critBonus: 10,
+      fireBonus: 25,
+    };
+  }
+  if (o === 'dagger' && (m === 'sword' || m === 'axe' || m === 'mace')) {
+    return {
+      id: 'dual_blade',
+      name: '雙持流血流',
+      bonusDesc: '攻速 +28%，暴擊 +8%',
+      atkMult: 0.96,
+      speedMult: 1.28,
+      blockBonus: -4,
+      critBonus: 8,
+      fireBonus: 0,
+    };
+  }
+  if (o === 'torch' && m) {
+    return {
+      id: 'mace_torch',
+      name: '聖火驅邪流',
+      bonusDesc: '火傷 +30%，暗黑環境減傷',
+      atkMult: 1.08,
+      speedMult: 1.02,
+      blockBonus: 6,
+      critBonus: 4,
+      fireBonus: 30,
+    };
+  }
+  if (o === 'shield' && m) {
+    return {
+      id: 'sword_shield',
+      name: '誓約盾反流',
+      bonusDesc: '格擋 +18%，完美反擊極強',
+      atkMult: 1.0,
+      speedMult: 1.0,
+      blockBonus: 18,
+      critBonus: 2,
+      fireBonus: 0,
+    };
+  }
+  return {
+    id: 'wanderer',
+    name: '流浪者',
+    bonusDesc: '均衡成長',
+    atkMult: 1.0,
+    speedMult: 1.0,
+    blockBonus: 0,
+    critBonus: 0,
+    fireBonus: 0,
+  };
+}
+
+export function salvageValue(item: Item): number {
+  const base = (item.ilvl ?? item.tier) * 6;
+  const rMult =
+    item.rarity === 'normal'
+      ? 1
+      : item.rarity === 'magic'
+        ? 2.5
+        : item.rarity === 'rare'
+          ? 6
+          : 16;
+  return Math.round(base * rMult);
+}
+
+export function shouldAutoSalvage(
+  item: Item,
+  maxRarity: Rarity | 'none',
+  currentEquipped: Item | null
+): boolean {
+  if (maxRarity === 'none') return false;
+  // 傳奇與套裝不自動分解
+  if (item.rarity === 'legendary' || item.rarity === 'set') return false;
+  if (RARITY_ORDER[item.rarity] > RARITY_ORDER[maxRarity]) return false;
+  if (!currentEquipped) return false;
+  return item.power <= currentEquipped.power;
+}

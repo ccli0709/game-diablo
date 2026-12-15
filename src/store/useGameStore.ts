@@ -145,4 +145,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   dismissOfflineBanner: () => {
-    set((s) => ({ game: { ...s.game, lastOfflineGain: null } 
+    set((s) => ({ game: { ...s.game, lastOfflineGain: null } }));
+  },
+
+  resetAll: async () => {
+    await clearSavedState();
+    set({ game: createInitialState(), activeTab: 'battle' });
+  },
+}));

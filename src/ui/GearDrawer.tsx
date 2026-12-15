@@ -205,4 +205,13 @@ const InventoryRow: React.FC<{
         )}
       </div>
       <div className="inv-actions">
-        <button className="mini-btn primary" onClick={onEqui
+        <button className="mini-btn primary" onClick={onEquip}>
+          裝備
+        </button>
+        <button className="mini-btn danger" onClick={onSalvage} title="分解換金幣">
+          <Trash2 size={12} /> {salvageValue(item)}G
+        </button>
+      </div>
+    </div>
+  );
+};

@@ -301,4 +301,18 @@ export interface GameState {
   nextLandmarkM: number;
   eventOptions: NodeChoiceOption[] | null;
 
-  skills: SkillSlotState
+  skills: SkillSlotState[];
+  autoSkills: boolean;
+  autoBlock: boolean;
+  autoSalvageMaxRarity: Rarity | 'none';
+  powerSaveMode: boolean;
+
+  equipped: Record<EquipSlot, Item | null>;
+  inventory: Item[];
+  talents: Record<string, number>;
+
+  floatingTexts: FloatingText[];
+  lootBeams: LootBeam[];
+  lastOfflineGain: { seconds: number; gold: number; souls: number; distanceM: number } | null;
+  lastSavedAt: number;
+}

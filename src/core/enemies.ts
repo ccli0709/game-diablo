@@ -198,6 +198,7 @@ export const ENEMY_TEMPLATES: EnemyTemplate[] = [
 
 let enemySeq = 1;
 
+import { buildEnemyPixelSheetSvgString } from '../renderer/pixelSprites.ts';
 import { getRuntimeOverrides } from './runtimeOverrides.ts';
 
 export function spawnEnemy(
@@ -252,6 +253,82 @@ export function spawnEnemy(
     weaponKind: tpl.weaponKind,
     customSprite: 'customSprite' in tpl ? (tpl as { customSprite?: string | null }).customSprite ?? null : null,
   };
+}
+
+/**
+ * 依敵人設定產生「5 層獨立像素分開並排」的單一參考 Sprite Sheet SVG。
+ * 方便美術人員按照原始像素尺寸獨立重繪每個零件（披風/身體/頭部/左盾/右武）。
+ */
+export function buildEnemyReferenceSvg(
+  tpl: EnemyTemplate & { customSprite?: string | null }
+): string {
+  return buildEnemyPixelSheetSvgString(tpl).svg;
+}
+
+/**
+ * 在瀏覽器端匯出敵人當前貼圖：
+ * - 若有 customSprite，直接下載原圖
+ * - 否則下載 1:1 參考貼圖 SVG 或 2x 高解析透明背景 PNG
+ */
+export async function exportEnemyTexture(
+  tpl: EnemyTemplate & { customSprite?: string | null },
+  format: 'svg' | 'png' = 'png'
+): Promise<void> {
+  if (typeof document === 'undefined') return;
+
+  const triggerDownload = (href: string, filename: string) => {
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+
+  if (tpl.customSprite) {
+    const extMatch = tpl.customSprite.match(/^data:image\/([a-zA-Z0-9+]+);/);
+    const ext = extMatch ? extMatch[1].replace('svg+xml', 'svg') : 'png';
+    triggerDownload(tpl.customSprite, `${tpl.id}_custom.${ext}`);
+    return;
+  }
+
+  const { svg: svgStr, pixelWidth, pixelHeight } = buildEnemyPixelSheetSvgString(tpl);
+  const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+  const svgUrl = URL.createObjectURL(svgBlob);
+
+  if (format === 'svg') {
+    triggerDownload(svgUrl, `${tpl.id}_5layers.svg`);
+    window.setTimeout(() => URL.revokeObjectURL(svgUrl), 1000);
+    return;
+  }
+
+  const w = pixelWidth;
+  const h = pixelHeight;
+  await new Promise<void>((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        URL.revokeObjectURL(svgUrl);
+        reject(new Error('無法建立 Canvas 2D 環境'));
+        return;
+      }
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(svgUrl);
+      const pngUrl = canvas.toDataURL('image/png');
+      triggerDownload(pngUrl, `${tpl.id}_5layers.png`);
+      resolve();
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(svgUrl);
+      reject(new Error('SVG 轉 PNG 失敗'));
+    };
+    img.src = svgUrl;
+  });
 }
 
 export function generateNodeChoices(stage: number, rng: () => number): NodeChoiceOption[] {
