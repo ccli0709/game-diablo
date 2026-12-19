@@ -5,15 +5,17 @@ import {
   createInitialState,
   equipItem,
   manualParryOrStrike,
+  registerToCodex,
   reincarnateRun,
   salvageItem,
   stepGame,
+  toggleLockItem,
   unequipSlot,
   upgradeTalent,
   useSkill,
 } from '../engine/gameEngine.ts';
 import { clearSavedState, loadSavedState, persistState } from '../engine/save.ts';
-import type { EquipSlot, GameState, Rarity } from '../core/types.ts';
+import type { AutoEquipPriority, EquipSlot, GameState, Rarity } from '../core/types.ts';
 
 export type ActiveTab = 'battle' | 'gear' | 'talent' | 'camp';
 
@@ -34,6 +36,10 @@ interface GameStore {
   reincarnate: () => void;
   toggleAutoSkills: () => void;
   toggleAutoBlock: () => void;
+  toggleAutoEquip: () => void;
+  setAutoEquipPriority: (priority: AutoEquipPriority) => void;
+  toggleLock: (itemId: string) => void;
+  registerCodex: (itemId: string) => void;
   togglePowerSave: () => void;
   setAutoSalvage: (rarity: Rarity | 'none') => void;
   dismissOfflineBanner: () => void;
@@ -134,6 +140,22 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   toggleAutoBlock: () => {
     set((s) => ({ game: { ...s.game, autoBlock: !s.game.autoBlock } }));
+  },
+
+  toggleAutoEquip: () => {
+    set((s) => ({ game: { ...s.game, autoEquipEnabled: !s.game.autoEquipEnabled } }));
+  },
+
+  setAutoEquipPriority: (priority) => {
+    set((s) => ({ game: { ...s.game, autoEquipPriority: priority } }));
+  },
+
+  toggleLock: (itemId) => {
+    set((s) => ({ game: toggleLockItem(s.game, itemId) }));
+  },
+
+  registerCodex: (itemId) => {
+    set((s) => ({ game: registerToCodex(s.game, itemId) }));
   },
 
   togglePowerSave: () => {

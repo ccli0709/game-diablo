@@ -1,4 +1,4 @@
-import { detectBuildStyle, getActiveLegendaryIds, getActiveSets } from './loot.ts';
+import { computeCodexBonuses, detectBuildStyle, getActiveLegendaryIds, getActiveSets } from './loot.ts';
 import type { DerivedStats, GameState } from './types.ts';
 
 export function computeDerivedStats(state: GameState): DerivedStats {
@@ -66,13 +66,31 @@ export function computeDerivedStats(state: GameState): DerivedStats {
     }
   }
 
-  // 傳奇特效：血誓（生命低於 50% 時吸血 +8%、攻速 +18%）
+  // 裝備收藏簿永久 1/5 屬性與能力加成
+  const codexBonus = computeCodexBonuses(state.codex ?? {});
+  atkFlat += codexBonus.atkFlat;
+  defFlat += codexBonus.defFlat;
+  hpFlat += codexBonus.hpFlat;
+  hpPctBonus += codexBonus.hpPct;
+  defPctBonus += codexBonus.defPct;
+  atkPct += codexBonus.atkPct;
+  blockPower += codexBonus.blockPower;
+  critChance += codexBonus.critChance;
+  critMult += codexBonus.critMult;
+  bleedDps += codexBonus.bleedDps;
+
+  // 傳奇特效：血誓（生命低於 50% 時吸血 +8%、攻速 +18%；收藏簿永久 1/5）
   const legendaries = getActiveLegendaryIds(state.equipped);
-  if (legendaries.has('blood_pact') && state.hp > 0) {
-    const roughMaxHp = Math.round(hpFlat * (1 + (state.talents.iron_will ?? 0) * 0.15) * (1 + hpPctBonus / 100));
-    if (state.hp < roughMaxHp * 0.5) {
+  const roughMaxHp = Math.round(
+    hpFlat * (1 + (state.talents.iron_will ?? 0) * 0.15) * (1 + hpPctBonus / 100)
+  );
+  if (state.hp > 0 && state.hp < roughMaxHp * 0.5) {
+    if (legendaries.has('blood_pact')) {
       lifeSteal += 8;
       attackSpeed += 0.18;
+    } else if (codexBonus.bloodPactLifeSteal > 0) {
+      lifeSteal += codexBonus.bloodPactLifeSteal;
+      attackSpeed += codexBonus.bloodPactSpeed;
     }
   }
 

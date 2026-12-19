@@ -7,12 +7,16 @@ import {
   spawnEnemy,
 } from '../core/enemies.ts';
 import {
+  MAX_LOCKED_ITEMS,
   RARITY_ORDER,
+  buildCodexEntry,
+  computeCodexBonuses,
   createStarterEquipment,
   generateItem,
   getActiveLegendaryIds,
   getActiveSets,
   salvageValue,
+  shouldAutoEquip,
   shouldAutoSalvage,
 } from '../core/loot.ts';
 import { calcIncomingDamage, calcPlayerHit, computeDerivedStats } from '../core/math.ts';
@@ -96,11 +100,14 @@ export function createInitialState(): GameState {
     autoSkills: true,
     autoBlock: true,
     autoSalvageMaxRarity: 'normal',
+    autoEquipEnabled: false,
+    autoEquipPriority: 'power',
     powerSaveMode: false,
 
     equipped,
     inventory: [],
     talents: {},
+    codex: {},
 
     floatingTexts: [],
     lootBeams: [],
@@ -119,7 +126,7 @@ function addFloating(state: GameState, ft: FloatingText): void {
   }
 }
 
-function grantLoot(state: GameState, item: Item): void {
+function pushToInventoryOrSalvage(state: GameState, item: Item): void {
   const current = state.equipped[item.slot];
   if (shouldAutoSalvage(item, state.autoSalvageMaxRarity, current)) {
     const val = salvageValue(item);
@@ -130,8 +137,45 @@ function grantLoot(state: GameState, item: Item): void {
 
   state.inventory.unshift(item);
   if (state.inventory.length > 36) {
-    const dropped = state.inventory.pop();
-    if (dropped) state.gold += salvageValue(dropped);
+    // 優先淘汰末尾未鎖定的裝備，避免把鎖定裝擠掉
+    const idxToDrop = [...state.inventory]
+      .reverse()
+      .findIndex((i) => !i.locked);
+    if (idxToDrop !== -1) {
+      const realIdx = state.inventory.length - 1 - idxToDrop;
+      const [dropped] = state.inventory.splice(realIdx, 1);
+      if (dropped) state.gold += salvageValue(dropped);
+    }
+  }
+}
+
+function grantLoot(state: GameState, item: Item): void {
+  const current = state.equipped[item.slot];
+
+  // 1. 自動裝備判斷
+  if (state.autoEquipEnabled && shouldAutoEquip(item, current, state.autoEquipPriority)) {
+    const nextEquipped = { ...state.equipped };
+    const displaced: Item[] = [];
+    if (current) displaced.push(current);
+
+    if (item.slot === 'mainHand' && item.twoHanded && nextEquipped.offHand) {
+      displaced.push(nextEquipped.offHand);
+      nextEquipped.offHand = null;
+    }
+    if (item.slot === 'offHand' && nextEquipped.mainHand?.twoHanded) {
+      displaced.push(nextEquipped.mainHand);
+      nextEquipped.mainHand = null;
+    }
+
+    nextEquipped[item.slot] = item;
+    state.equipped = nextEquipped;
+    addFloating(state, makeFloat(`自動裝備 ${item.name}`, '#74c0fc', 50, 56, 'sm', 1.1));
+
+    for (const oldItem of displaced) {
+      pushToInventoryOrSalvage(state, oldItem);
+    }
+  } else {
+    pushToInventoryOrSalvage(state, item);
   }
 
   if (RARITY_ORDER[item.rarity] >= 1) {
@@ -197,12 +241,16 @@ function triggerPlayerBlock(state: GameState, isManual: boolean): void {
     return;
   }
 
-  // 傳奇特效：荊棘聖壁（格擋時反彈攻擊力 90%）
+  // 傳奇特效：荊棘聖壁（格擋時反彈攻擊力 90%；收藏簿永久 1/5 => 18%）
   const legendaries = getActiveLegendaryIds(state.equipped);
-  if (enemy && legendaries.has('thorns_aegis') && enemy.state === 'fighting') {
-    const thornsDmg = Math.max(1, Math.round(stats.atk * 0.9));
-    enemy.hp -= thornsDmg;
-    addFloating(state, makeFloat(`荊棘 ${thornsDmg}`, '#ff922b', 62, 42, 'sm', 0.8));
+  const codexBonus = computeCodexBonuses(state.codex ?? {});
+  if (enemy && enemy.state === 'fighting') {
+    const ratio = legendaries.has('thorns_aegis') ? 0.9 : codexBonus.thornsRatio;
+    if (ratio > 0) {
+      const thornsDmg = Math.max(1, Math.round(stats.atk * ratio));
+      enemy.hp -= thornsDmg;
+      addFloating(state, makeFloat(`荊棘 ${thornsDmg}`, '#ff922b', 62, 42, 'sm', 0.8));
+    }
   }
 
   // 完美格擋（手動點擊紅光前搖）
@@ -416,27 +464,39 @@ export function stepGame(state: GameState, rawDtSec: number, rng: () => number):
       rng
     );
     const legendaries = getActiveLegendaryIds(next.equipped);
+    const codexBonus = computeCodexBonuses(next.codex ?? {});
     const ashThreeActive = getActiveSets(next.equipped).some(
       (s) => s.def.id === 'ash_slayer' && s.threePieceActive
     );
     let damage = rawDamage;
-    // 傳奇特效：處決之刃（低於 35% 血量傷害 +40%）
-    if (legendaries.has('execute_blade') && enemy.hp / Math.max(1, enemy.maxHp) < 0.35) {
-      damage = Math.round(damage * 1.4);
+    // 傳奇特效：處決之刃（低於 35% 血量傷害 +40%；收藏簿永久 1/5 => +8%）
+    if (enemy.hp / Math.max(1, enemy.maxHp) < 0.35) {
+      if (legendaries.has('execute_blade')) {
+        damage = Math.round(damage * 1.4);
+      } else if (codexBonus.executeMult > 0) {
+        damage = Math.round(damage * (1 + codexBonus.executeMult));
+      }
     }
-    // 套裝特效：灰燼屠戮者 (3) 對流血敵人傷害 +25%
-    if (ashThreeActive && enemy.bleedTimer > 0) {
-      damage = Math.round(damage * 1.25);
+    // 套裝特效：灰燼屠戮者 (3) 對流血敵人傷害 +25%（收藏簿永久 1/5 => +5%）
+    if (enemy.bleedTimer > 0) {
+      if (ashThreeActive) {
+        damage = Math.round(damage * 1.25);
+      } else if (codexBonus.bleedDmgMult > 0) {
+        damage = Math.round(damage * (1 + codexBonus.bleedDmgMult));
+      }
     }
     next.playerCritReady = false;
     enemy.hp -= damage;
     enemy.hitFlashTimer = 0.12;
 
-    // 傳奇特效：餘燼爆裂（暴擊時額外造成 35% 火焰爆炸）
-    if (isCrit && legendaries.has('ember_nova')) {
-      const novaDmg = Math.max(1, Math.round(damage * 0.35));
-      enemy.hp -= novaDmg;
-      addFloating(next, makeFloat(`爆裂 ${novaDmg}`, '#ff7a1a', 58, 28, 'sm', 0.75));
+    // 傳奇特效：餘燼爆裂（暴擊時額外造成 35% 火焰爆炸；收藏簿永久 1/5 => 7%）
+    if (isCrit) {
+      const novaRatio = legendaries.has('ember_nova') ? 0.35 : codexBonus.emberNovaRatio;
+      if (novaRatio > 0) {
+        const novaDmg = Math.max(1, Math.round(damage * novaRatio));
+        enemy.hp -= novaDmg;
+        addFloating(next, makeFloat(`爆裂 ${novaDmg}`, '#ff7a1a', 58, 28, 'sm', 0.75));
+      }
     }
 
     if (stats.bleedDps > 0) {
@@ -682,7 +742,83 @@ export function upgradeTalent(state: GameState, talentId: string): GameState {
   return next;
 }
 
+export function countLockedItems(state: GameState): number {
+  let count = 0;
+  for (const item of Object.values(state.equipped)) {
+    if (item?.locked) count += 1;
+  }
+  for (const item of state.inventory) {
+    if (item.locked) count += 1;
+  }
+  return count;
+}
+
+export function toggleLockItem(state: GameState, itemId: string): GameState {
+  const lockedCount = countLockedItems(state);
+  const nextEquipped = { ...state.equipped };
+  for (const slot of Object.keys(nextEquipped) as EquipSlot[]) {
+    const item = nextEquipped[slot];
+    if (item && item.id === itemId) {
+      if (!item.locked && lockedCount >= MAX_LOCKED_ITEMS) return state;
+      nextEquipped[slot] = { ...item, locked: !item.locked };
+      return { ...state, equipped: nextEquipped };
+    }
+  }
+  const idx = state.inventory.findIndex((i) => i.id === itemId);
+  if (idx === -1) return state;
+  const target = state.inventory[idx];
+  if (!target.locked && lockedCount >= MAX_LOCKED_ITEMS) return state;
+  const nextInv = [...state.inventory];
+  nextInv[idx] = { ...target, locked: !target.locked };
+  return { ...state, inventory: nextInv };
+}
+
+export function registerToCodex(state: GameState, itemId: string): GameState {
+  let target: Item | null = null;
+  for (const item of Object.values(state.equipped)) {
+    if (item && item.id === itemId) {
+      target = item;
+      break;
+    }
+  }
+  if (!target) {
+    target = state.inventory.find((i) => i.id === itemId) ?? null;
+  }
+  if (!target) return state;
+
+  const entry = buildCodexEntry(target);
+  if (!entry) return state;
+
+  const existing = state.codex?.[entry.key];
+  if (existing && existing.sourcePower >= entry.sourcePower) {
+    return state;
+  }
+
+  return {
+    ...state,
+    codex: {
+      ...(state.codex ?? {}),
+      [entry.key]: entry,
+    },
+  };
+}
+
 export function reincarnateRun(state: GameState): GameState {
+  // 死亡重生後裝備全部噴掉（消失），只留下被鎖定的裝備
+  const nextEquipped = { ...state.equipped };
+  for (const slot of Object.keys(nextEquipped) as EquipSlot[]) {
+    const item = nextEquipped[slot];
+    if (item && !item.locked) {
+      nextEquipped[slot] = null;
+    }
+  }
+  const nextInventory = state.inventory.filter((i) => Boolean(i.locked));
+
+  // 若身上沒有鎖定主武器，補回基礎長劍避免無法戰鬥
+  if (!nextEquipped.mainHand) {
+    nextEquipped.mainHand = createStarterEquipment().mainHand;
+  }
+
   const next: GameState = {
     ...state,
     phase: 'walking',
@@ -697,6 +833,8 @@ export function reincarnateRun(state: GameState): GameState {
     torchFuel: 100,
     atkBuffPct: 0,
     atkBuffBattles: 0,
+    equipped: nextEquipped,
+    inventory: nextInventory,
     enemy: null,
     landmark: null,
     nextLandmarkM: 100,

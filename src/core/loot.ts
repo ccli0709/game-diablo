@@ -1,7 +1,9 @@
 import { getRuntimeOverrides } from './runtimeOverrides.ts';
 import type {
   Affix,
+  AutoEquipPriority,
   BuildStyle,
+  CodexEntry,
   EquipSlot,
   Item,
   LegendaryEffect,
@@ -10,6 +12,8 @@ import type {
   WeaponSkeleton,
   WeaponVisual,
 } from './types.ts';
+
+export const MAX_LOCKED_ITEMS = 5;
 
 export const RARITY_ORDER: Record<Rarity, number> = {
   normal: 0,
@@ -725,9 +729,150 @@ export function shouldAutoSalvage(
   currentEquipped: Item | null
 ): boolean {
   if (maxRarity === 'none') return false;
-  // 傳奇與套裝不自動分解
-  if (item.rarity === 'legendary' || item.rarity === 'set') return false;
+  if (item.locked) return false;
   if (RARITY_ORDER[item.rarity] > RARITY_ORDER[maxRarity]) return false;
   if (!currentEquipped) return false;
   return item.power <= currentEquipped.power;
+}
+
+export function shouldAutoEquip(
+  item: Item,
+  currentEquipped: Item | null,
+  priority: AutoEquipPriority
+): boolean {
+  if (!currentEquipped) return true;
+  if (priority === 'set') {
+    const newIsSet = item.rarity === 'set';
+    const curIsSet = currentEquipped.rarity === 'set';
+    if (newIsSet && !curIsSet) return true;
+    if (!newIsSet && curIsSet) return false;
+  }
+  return item.power > currentEquipped.power;
+}
+
+export function getCodexKey(item: Item): string | null {
+  if (item.rarity === 'legendary' && item.legendaryEffect) {
+    return `leg:${item.legendaryEffect.id}`;
+  }
+  if (item.rarity === 'set' && item.setId) {
+    return `set:${item.setId}:${item.slot}`;
+  }
+  return null;
+}
+
+export function buildCodexEntry(item: Item): CodexEntry | null {
+  const key = getCodexKey(item);
+  if (!key) return null;
+  if (item.rarity !== 'legendary' && item.rarity !== 'set') return null;
+
+  let atkSum = item.baseAtk;
+  let defSum = item.baseDef;
+  let hpSum = item.baseHp;
+  for (const af of item.affixes) {
+    atkSum += af.atkFlat ?? 0;
+    defSum += af.defFlat ?? 0;
+    hpSum += af.hpFlat ?? 0;
+  }
+
+  return {
+    key,
+    name: item.name,
+    rarity: item.rarity,
+    slot: item.slot,
+    sourcePower: item.power,
+    bonusAtk: Math.max(1, Math.round(atkSum * 0.2)),
+    bonusDef: Math.round(defSum * 0.2),
+    bonusHp: Math.round(hpSum * 0.2),
+    legendaryEffectId: item.legendaryEffect?.id,
+    setId: item.setId,
+    registeredAt: Date.now(),
+  };
+}
+
+export interface CodexComputedBonus {
+  atkFlat: number;
+  defFlat: number;
+  hpFlat: number;
+  hpPct: number;
+  defPct: number;
+  atkPct: number;
+  blockPower: number;
+  critChance: number;
+  critMult: number;
+  bleedDps: number;
+  bleedDmgMult: number; // 灰燼屠戮者 3 件 1/5 => +5%
+  executeMult: number;  // 處決之刃 1/5 => +8%
+  thornsRatio: number;  // 荊棘聖壁 1/5 => 18%
+  emberNovaRatio: number; // 餘燼爆裂 1/5 => 7%
+  bloodPactLifeSteal: number; // 血誓 1/5 => +1.6%
+  bloodPactSpeed: number;     // 血誓 1/5 => +3.6%
+  setCounts: Record<SetId, number>;
+  legendaryIds: Set<LegendaryEffect['id']>;
+}
+
+/**
+ * 計算裝備收藏簿永久提供的 1/5（20%）屬性與能力（包含傳奇特效 1/5 與套裝加成 1/5）
+ */
+export function computeCodexBonuses(codex: Record<string, CodexEntry>): CodexComputedBonus {
+  let atkFlat = 0;
+  let defFlat = 0;
+  let hpFlat = 0;
+  const setCounts: Record<SetId, number> = { iron_oath: 0, ash_slayer: 0 };
+  const legendaryIds = new Set<LegendaryEffect['id']>();
+
+  for (const entry of Object.values(codex)) {
+    atkFlat += entry.bonusAtk;
+    defFlat += entry.bonusDef;
+    hpFlat += entry.bonusHp;
+    if (entry.setId) setCounts[entry.setId] += 1;
+    if (entry.legendaryEffectId) legendaryIds.add(entry.legendaryEffectId);
+  }
+
+  let hpPct = 0;
+  let defPct = 0;
+  let atkPct = 0;
+  let blockPower = 0;
+  let critChance = 0;
+  let critMult = 0;
+  let bleedDps = 0;
+  let bleedDmgMult = 0;
+
+  // 套裝加成的 1/5
+  if (setCounts.iron_oath >= 2) {
+    hpPct += 3.6;       // 18% * 1/5
+    blockPower += 2.4;  // 12% * 1/5
+  }
+  if (setCounts.iron_oath >= 3) {
+    critMult += 0.07;   // 35% * 1/5
+    defPct += 3;        // 15% * 1/5
+  }
+  if (setCounts.ash_slayer >= 2) {
+    atkPct += 4;        // 20% * 1/5
+    critChance += 1.6;  // 8% * 1/5
+  }
+  if (setCounts.ash_slayer >= 3) {
+    bleedDps += 5;      // 25 * 1/5
+    bleedDmgMult += 0.05; // 25% * 1/5
+  }
+
+  return {
+    atkFlat,
+    defFlat,
+    hpFlat,
+    hpPct,
+    defPct,
+    atkPct,
+    blockPower,
+    critChance,
+    critMult,
+    bleedDps,
+    bleedDmgMult,
+    executeMult: legendaryIds.has('execute_blade') ? 0.08 : 0,
+    thornsRatio: legendaryIds.has('thorns_aegis') ? 0.18 : 0,
+    emberNovaRatio: legendaryIds.has('ember_nova') ? 0.07 : 0,
+    bloodPactLifeSteal: legendaryIds.has('blood_pact') ? 1.6 : 0,
+    bloodPactSpeed: legendaryIds.has('blood_pact') ? 0.036 : 0,
+    setCounts,
+    legendaryIds,
+  };
 }

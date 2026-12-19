@@ -94,8 +94,27 @@ export const ItemSchema = z.object({
   affixes: z.array(AffixSchema).default([]),
   legendaryEffect: LegendaryEffectSchema.optional(),
   setId: SetIdSchema.optional(),
+  locked: z.boolean().optional(),
 });
 export type Item = z.infer<typeof ItemSchema>;
+
+export type AutoEquipPriority = 'power' | 'set';
+
+export interface CodexEntry {
+  /** 傳奇以 legendaryEffect.id 區分，套裝以 `${setId}:${slot}` 區分 */
+  key: string;
+  name: string;
+  rarity: 'legendary' | 'set';
+  slot: EquipSlot;
+  sourcePower: number;
+  /** 原裝備基礎屬性的 1/5（20%）永久加成 */
+  bonusAtk: number;
+  bonusDef: number;
+  bonusHp: number;
+  legendaryEffectId?: LegendaryEffect['id'];
+  setId?: SetId;
+  registeredAt: number;
+}
 
 /** 雙手流派偵測結果 */
 export type BuildStyleId =
@@ -305,11 +324,14 @@ export interface GameState {
   autoSkills: boolean;
   autoBlock: boolean;
   autoSalvageMaxRarity: Rarity | 'none';
+  autoEquipEnabled: boolean;
+  autoEquipPriority: AutoEquipPriority;
   powerSaveMode: boolean;
 
   equipped: Record<EquipSlot, Item | null>;
   inventory: Item[];
   talents: Record<string, number>;
+  codex: Record<string, CodexEntry>;
 
   floatingTexts: FloatingText[];
   lootBeams: LootBeam[];

@@ -1,7 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialState, equipItem, stepGame, upgradeTalent, reincarnateRun } from '../engine/gameEngine.ts';
-import { generateItem, detectBuildStyle, shouldAutoSalvage, getAffixBudgetRange, getActiveSets, RARITY_COLOR } from './loot.ts';
+import {
+  createInitialState,
+  equipItem,
+  stepGame,
+  upgradeTalent,
+  reincarnateRun,
+  toggleLockItem,
+  registerToCodex,
+  countLockedItems,
+} from '../engine/gameEngine.ts';
+import {
+  generateItem,
+  detectBuildStyle,
+  shouldAutoSalvage,
+  shouldAutoEquip,
+  getAffixBudgetRange,
+  getActiveSets,
+  computeCodexBonuses,
+  RARITY_COLOR,
+} from './loot.ts';
 import { getBiomeForDistance } from './enemies.ts';
 import { computeDerivedStats } from './math.ts';
 
@@ -87,4 +105,54 @@ test('Diablo 五階品質、物品等級預算與套裝傳奇加成', () => {
   assert.equal(sets.length, 1);
   assert.equal(sets[0].twoPieceActive, true);
   assert.equal(sets[0].threePieceActive, false);
+});
+
+test('自動裝備（戰力/套裝優先）、鎖定上限5項、死亡只留鎖定裝與收藏簿1/5加成', () => {
+  const highNormal = { ...generateItem(2, fixedRng, { slot: 'armor' }), rarity: 'normal' as const, power: 200 };
+  const lowSet = { ...generateItem(1, fixedRng, { slot: 'armor' }), rarity: 'set' as const, setId: 'iron_oath' as const, power: 80 };
+  assert.equal(shouldAutoEquip(lowSet, highNormal, 'power'), false);
+  assert.equal(shouldAutoEquip(lowSet, highNormal, 'set'), true);
+
+  let s = createInitialState();
+  const extraItems = Array.from({ length: 6 }, (_, i) => ({
+    ...generateItem(2, fixedRng, { slot: 'relic' }),
+    id: `extra_${i}`,
+    power: 50 + i,
+  }));
+  s = { ...s, inventory: extraItems };
+  for (let i = 0; i < 6; i += 1) {
+    s = toggleLockItem(s, `extra_${i}`);
+  }
+  // 最多只能鎖定 5 項
+  assert.equal(countLockedItems(s), 5);
+  assert.equal(shouldAutoSalvage(s.inventory[0], 'set', s.inventory[1]), false);
+
+  // 登記傳奇與套裝進收藏簿，獲得 1/5 屬性與全套 1/5 加成
+  const leg = {
+    ...generateItem(4, fixedRng, { slot: 'mainHand' }),
+    id: 'leg_exec',
+    rarity: 'legendary' as const,
+    baseAtk: 50,
+    power: 300,
+    legendaryEffect: { id: 'execute_blade' as const, name: '處決之刃', desc: '低血傷+40%' },
+  };
+  const setA = { ...generateItem(4, fixedRng, { slot: 'helmet' }), id: 'set_a', rarity: 'set' as const, setId: 'ash_slayer' as const, power: 220 };
+  const setB = { ...generateItem(4, fixedRng, { slot: 'armor' }), id: 'set_b', rarity: 'set' as const, setId: 'ash_slayer' as const, power: 220 };
+  const setC = { ...generateItem(4, fixedRng, { slot: 'gloves' }), id: 'set_c', rarity: 'set' as const, setId: 'ash_slayer' as const, power: 220 };
+  s = { ...s, inventory: [...s.inventory, leg, setA, setB, setC] };
+  s = registerToCodex(s, 'leg_exec');
+  s = registerToCodex(s, 'set_a');
+  s = registerToCodex(s, 'set_b');
+  s = registerToCodex(s, 'set_c');
+
+  const cb = computeCodexBonuses(s.codex);
+  assert.equal(cb.executeMult, 0.08);
+  assert.equal(cb.atkPct, 4);
+  assert.equal(cb.bleedDps, 5);
+
+  // 死亡重生：未鎖定裝備全部消失，只留鎖定的 5 項，收藏簿仍在
+  const reborn = reincarnateRun(s);
+  assert.equal(reborn.inventory.length, 5);
+  assert.equal(reborn.inventory.every((i) => i.locked), true);
+  assert.equal(Object.keys(reborn.codex).length, 4);
 });

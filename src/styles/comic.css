@@ -1114,5 +1114,147 @@ body,
   color: #f4c542;
 }
 
+/* 裝備抽屜：頁籤、自動裝備、鎖定與裝備收藏簿 */
+.sub-tab-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.sub-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 6px;
+  background: #171210;
+  border: 2px solid #3a3029;
+  color: #9e9280;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sub-tab-btn.active {
+  background: #2c1d16;
+  border-color: var(--ember);
+  color: var(--parchment);
+}
+
+.auto-gear-box {
+  background: #171210;
+  border: 1.5px solid #342a23;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.auto-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--parchment);
+  cursor: pointer;
+}
+
+.lock-hint-line {
+  font-size: 11px;
+  color: #ff9c70;
+}
+
+.slot-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.lock-icon-btn {
+  background: transparent;
+  border: 1px solid #3d322b;
+  color: #8b7f70;
+  padding: 2px 4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+
+.lock-icon-btn.locked {
+  border-color: #f4c542;
+  color: #f4c542;
+  background: rgba(244, 197, 66, 0.12);
+}
+
+.slot-btn-row {
+  display: flex;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.inv-action-pair {
+  display: flex;
+  gap: 4px;
+}
+
+.inline-lock-icon {
+  color: #f4c542;
+  flex-shrink: 0;
+}
+
+.mini-btn.warn-lock {
+  border-color: #f4c542;
+  color: #f4c542;
+  background: rgba(244, 197, 66, 0.15);
+}
+
+.mini-btn.codex-btn {
+  border-color: #3dd65b;
+  color: #a9f5b8;
+  background: rgba(61, 214, 91, 0.12);
+}
+
+.codex-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.codex-powers {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: #ff9234;
+  font-weight: 700;
+}
+
+.codex-powers .set-on {
+  color: #3dd65b;
+}
+
+.codex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.codex-row {
+  background: #181310;
+  border: 1.5px solid #2e251f;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.codex-title {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+
 
 

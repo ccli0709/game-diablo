@@ -300,6 +300,8 @@ export const App: React.FC = () => {
               本輪前進 {Math.floor(game.distanceM)}m · 擊殺 {game.kills}
               <br />
               結算靈魂：+{game.pendingSouls}
+              <br />
+              <span style={{ color: '#ff9c70' }}>重生後未鎖定裝備將全部消失（僅保留鎖定裝與收藏簿）</span>
             </div>
             <div className="dead-actions">
               <button className="comic-btn" onClick={() => setActiveTab('talent')}>
