@@ -1,6 +1,7 @@
 import React from 'react';
 import { getRuntimeOverrides } from '../core/runtimeOverrides.ts';
 import { RARITY_COLOR } from '../core/loot.ts';
+import { TALENT_TIERS, getTalentTierMeta } from '../core/talents.ts';
 import { buildWeaponPixelRects } from './pixelWeapons.ts';
 import type { EquipSlot, Item, WeaponVisual } from '../core/types.ts';
 
@@ -47,6 +48,7 @@ export const EQUIP_SLOT_META_MAP: Record<EquipSlot, EquipSlotCategoryMeta> = {
 
 interface Props {
   equipped: Record<EquipSlot, Item | null>;
+  talents: Record<string, number>;
   walkScroll: number;
   isWalking: boolean;
   swingAnim: number;
@@ -66,6 +68,7 @@ interface Props {
  */
 export const FirstPersonHands: React.FC<Props> = ({
   equipped,
+  talents,
   walkScroll,
   isWalking,
   swingAnim,
@@ -78,6 +81,8 @@ export const FirstPersonHands: React.FC<Props> = ({
 }) => {
   const mainHand = equipped.mainHand;
   const offHand = equipped.offHand;
+  const atkTierMeta = getTalentTierMeta(talents.brutal_edge ?? 0);
+  const blkTierMeta = getTalentTierMeta(talents.bastion_stance ?? 0);
 
   // Lissajous 8 字走路晃動
   const bobX = isWalking ? Math.sin(walkScroll * Math.PI * 2) * 8 : Math.sin(timeSec * 1.6) * 2;
@@ -127,12 +132,20 @@ export const FirstPersonHands: React.FC<Props> = ({
       {/* 左手（副手/盾牌類：offHand） */}
       {!isTwoHanded && (
         <div className="fp-hand left" style={{ transform: leftTransform }}>
+          {/* 格擋天賦升階結界（階 1+ 舉盾時展開） */}
+          {blockAnim > 0 && blkTierMeta.tier >= 1 && (
+            <div
+              className={`fp-guard-aura tier-${Math.min(4, blkTierMeta.tier)}`}
+              style={{ borderColor: blkTierMeta.color, boxShadow: `0 0 18px ${blkTierMeta.glow}` }}
+            />
+          )}
           {offHand?.visual ? (
             <OffHandSvg
               visual={offHand.visual}
               cracked={shieldCracked}
               timeSec={timeSec}
               parryWindow={parryWindow}
+              tierGlow={blkTierMeta.tier >= 1 ? blkTierMeta.glow : null}
             />
           ) : (
             <EmptyFistSvg glovesItem={equipped.gloves} />
@@ -142,6 +155,7 @@ export const FirstPersonHands: React.FC<Props> = ({
             style={offHand ? { borderColor: RARITY_COLOR[offHand.rarity] } : undefined}
           >
             <em>{EQUIP_SLOT_META_MAP.offHand.label}</em>
+            {blkTierMeta.tier > 0 ? `[${blkTierMeta.name}]` : ''}
             {offHand ? ` · ${offHand.name.slice(0, 6)}` : ' · 空手'}
           </span>
         </div>
@@ -152,8 +166,39 @@ export const FirstPersonHands: React.FC<Props> = ({
         className={`fp-hand right ${isTwoHanded ? 'two-handed' : ''}`}
         style={{ transform: rightTransform }}
       >
+        {/* 攻擊天賦升階斬擊弧光（階 1+ 揮擊時出現） */}
+        {swingAnim > 0 && atkTierMeta.tier >= 1 && (
+          <svg
+            viewBox="0 0 120 80"
+            width="160"
+            height="100"
+            shapeRendering="crispEdges"
+            className={`fp-slash-arc tier-${Math.min(4, atkTierMeta.tier)}`}
+          >
+            <path
+              d="M12 68 Q 52 8 108 18 Q 64 26 24 74 Z"
+              fill={atkTierMeta.color}
+              stroke="#0b0a0d"
+              strokeWidth="3"
+            />
+            {atkTierMeta.tier >= 2 && (
+              <path
+                d="M28 72 Q 66 24 114 30 Q 74 38 40 76 Z"
+                fill="#fff3bf"
+                opacity="0.88"
+              />
+            )}
+          </svg>
+        )}
         {mainHand?.visual ? (
-          <MainHandSvg visual={mainHand.visual} critReady={critReady} glovesItem={equipped.gloves} />
+          <MainHandSvg
+            visual={mainHand.visual}
+            critReady={critReady}
+            glovesItem={equipped.gloves}
+            tierGlow={atkTierMeta.tier >= 1 ? atkTierMeta.glow : null}
+            tierColor={atkTierMeta.color}
+            atkTier={atkTierMeta.tier}
+          />
         ) : (
           <EmptyFistSvg flip glovesItem={equipped.gloves} />
         )}
@@ -162,6 +207,7 @@ export const FirstPersonHands: React.FC<Props> = ({
           style={mainHand ? { borderColor: RARITY_COLOR[mainHand.rarity] } : undefined}
         >
           <em>{isTwoHanded ? '雙手武器' : EQUIP_SLOT_META_MAP.mainHand.label}</em>
+          {atkTierMeta.tier > 0 ? `[${atkTierMeta.name}]` : ''}
           {critReady ? ' · 暴擊就緒!' : mainHand ? ` · ${mainHand.name.slice(0, 6)}` : ' · 空手'}
         </span>
       </div>
@@ -184,12 +230,17 @@ const MainHandSvg: React.FC<{
   visual: WeaponVisual;
   critReady: boolean;
   glovesItem: Item | null;
-}> = ({ visual, critReady, glovesItem }) => {
+  tierGlow: string | null;
+  tierColor: string;
+  atkTier: number;
+}> = ({ visual, critReady, glovesItem, tierGlow, tierColor, atkTier }) => {
   const glow = critReady
-    ? 'drop-shadow(0 0 12px #ff2e2e)'
-    : visual.glowColor
-      ? `drop-shadow(0 0 8px ${visual.glowColor})`
-      : 'drop-shadow(0 4px 4px rgba(0,0,0,0.85))';
+    ? 'drop-shadow(0 0 14px #ff2e2e)'
+    : tierGlow
+      ? `drop-shadow(0 0 11px ${tierGlow})`
+      : visual.glowColor
+        ? `drop-shadow(0 0 8px ${visual.glowColor})`
+        : 'drop-shadow(0 4px 4px rgba(0,0,0,0.85))';
   const customTex =
     visual.customTexture ?? getRuntimeOverrides()?.weapons[visual.skeleton]?.customTexture ?? null;
 
@@ -238,6 +289,13 @@ const MainHandSvg: React.FC<{
       <rect x="5" y="12" width="6" height="4" fill="#0b0a0d" />
       <rect x="6" y="13" width="4" height="2" fill={glove.body} />
       <rect x="6" y="13" width="2" height="1" fill={glove.highlight} />
+      {/* 天賦升階武器符文光點 */}
+      {atkTier >= 1 && (
+        <rect x="7" y="4" width="2" height="2" fill={tierColor} opacity="0.9" />
+      )}
+      {atkTier >= 3 && (
+        <rect x="7" y="7" width="2" height="2" fill={TALENT_TIERS[Math.min(atkTier, 4)].color} />
+      )}
     </svg>
   );
 };
@@ -247,12 +305,15 @@ const OffHandSvg: React.FC<{
   cracked: boolean;
   timeSec: number;
   parryWindow: boolean;
-}> = ({ visual, cracked, timeSec, parryWindow }) => {
+  tierGlow: string | null;
+}> = ({ visual, cracked, timeSec, parryWindow, tierGlow }) => {
   const glow = parryWindow
     ? 'drop-shadow(0 0 12px #ffdf7e)'
-    : visual.glowColor
-      ? `drop-shadow(0 0 8px ${visual.glowColor})`
-      : 'drop-shadow(0 4px 4px rgba(0,0,0,0.85))';
+    : tierGlow
+      ? `drop-shadow(0 0 10px ${tierGlow})`
+      : visual.glowColor
+        ? `drop-shadow(0 0 8px ${visual.glowColor})`
+        : 'drop-shadow(0 4px 4px rgba(0,0,0,0.85))';
   const customTex =
     visual.customTexture ?? getRuntimeOverrides()?.weapons[visual.skeleton]?.customTexture ?? null;
 

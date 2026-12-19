@@ -264,7 +264,10 @@ export interface TalentDef {
   icon: 'sword' | 'shield' | 'heart' | 'flame' | 'coins' | 'skull';
 }
 
-export type GamePhase = 'walking' | 'combat' | 'event' | 'dead';
+export type GamePhase = 'walking' | 'combat' | 'event' | 'merchant' | 'dead';
+
+export type AutoEventChoice = 'manual' | 'heal' | 'loot' | 'buff_atk' | 'souls' | 'gold' | 'random';
+export type AutoFlaskMode = 'off' | 'below_30' | 'below_50' | 'below_70';
 
 export interface DerivedStats {
   maxHp: number;
@@ -326,6 +329,9 @@ export interface GameState {
   autoSalvageMaxRarity: Rarity | 'none';
   autoEquipEnabled: boolean;
   autoEquipPriority: AutoEquipPriority;
+  autoEventChoice: AutoEventChoice;
+  autoFlaskMode: AutoFlaskMode;
+  lastKilledBoss: boolean;
   powerSaveMode: boolean;
 
   equipped: Record<EquipSlot, Item | null>;

@@ -21,7 +21,7 @@ import {
 } from '../core/loot.ts';
 import { calcIncomingDamage, calcPlayerHit, computeDerivedStats } from '../core/math.ts';
 import { getRuntimeOverrides } from '../core/runtimeOverrides.ts';
-import { TALENTS, getTalentCost } from '../core/talents.ts';
+import { TALENTS, getEvolvedSkillInfo, getTalentCost } from '../core/talents.ts';
 import type {
   EquipSlot,
   FloatingText,
@@ -102,6 +102,9 @@ export function createInitialState(): GameState {
     autoSalvageMaxRarity: 'normal',
     autoEquipEnabled: false,
     autoEquipPriority: 'power',
+    autoEventChoice: 'manual',
+    autoFlaskMode: 'below_50',
+    lastKilledBoss: false,
     powerSaveMode: false,
 
     equipped,
@@ -198,6 +201,7 @@ function handleEnemyKilled(state: GameState, rng: () => number): void {
 
   const stats = computeDerivedStats(state);
   const isBoss = enemy.category === 'boss';
+  state.lastKilledBoss = isBoss;
 
   const baseGold = (isBoss ? 65 : 14) + enemy.level * (isBoss ? 22 : 6);
   const goldGain = Math.round(baseGold * (1 + stats.goldBonus / 100));
@@ -327,8 +331,8 @@ export function stepGame(state: GameState, rawDtSec: number, rng: () => number):
     if (sk.cooldown > 0) sk.cooldown = Math.max(0, sk.cooldown - dt);
   }
 
-  // 死亡或事件抉擇時停住世界
-  if (next.phase === 'dead' || next.phase === 'event') {
+  // 死亡、事件抉擇或商人介面時停住世界
+  if (next.phase === 'dead' || next.phase === 'event' || next.phase === 'merchant') {
     return next;
   }
 
@@ -407,11 +411,30 @@ export function stepGame(state: GameState, rawDtSec: number, rng: () => number):
     enemy.deathTimer -= dt;
     if (enemy.deathTimer <= 0) {
       next.enemy = null;
+      // 打敗 Boss 後出現商人可購買血瓶
+      if (next.lastKilledBoss && next.hp > 0) {
+        next.lastKilledBoss = false;
+        next.phase = 'merchant';
+        return next;
+      }
       // 每 3~4 戰觸發一次路線抉擇節點事件
       if (next.encountersSinceEvent >= 3 && next.hp > 0) {
         next.encountersSinceEvent = 0;
+        const options = generateNodeChoices(next.stage, rng);
+        if (next.autoEventChoice && next.autoEventChoice !== 'manual') {
+          const picked =
+            next.autoEventChoice === 'random'
+              ? options[Math.floor(rng() * options.length) % options.length]
+              : options.find((o) => o.effect.kind === next.autoEventChoice) ?? options[0];
+          const resolved = chooseNodeEvent(
+            { ...next, phase: 'event', eventOptions: options },
+            picked.id,
+            rng
+          );
+          return resolved;
+        }
         next.phase = 'event';
-        next.eventOptions = generateNodeChoices(next.stage, rng);
+        next.eventOptions = options;
       } else {
         next.phase = 'walking';
       }
@@ -430,12 +453,19 @@ export function stepGame(state: GameState, rawDtSec: number, rng: () => number):
     }
   }
 
-  // 自動技能施放
-  if (next.autoSkills) {
+  // 獨立血瓶自動使用門檻（營地可設定）
+  const flaskMode = next.autoFlaskMode ?? 'below_50';
+  if (flaskMode !== 'off') {
+    const threshold =
+      flaskMode === 'below_30' ? 0.3 : flaskMode === 'below_70' ? 0.7 : 0.5;
     const flask = next.skills.find((s) => s.id === 'flask');
-    if (flask && flask.cooldown <= 0 && (flask.charges ?? 0) > 0 && next.hp < stats.maxHp * 0.42) {
+    if (flask && flask.cooldown <= 0 && (flask.charges ?? 0) > 0 && next.hp < stats.maxHp * threshold) {
       useSkill(next, 'flask', rng);
     }
+  }
+
+  // 自動技能施放（攻擊與格擋）
+  if (next.autoSkills) {
     const cleave = next.skills.find((s) => s.id === 'cleave');
     if (cleave && cleave.cooldown <= 0) {
       useSkill(next, 'cleave', rng);
@@ -607,9 +637,10 @@ export function useSkill(
     if ((sk.charges ?? 0) <= 0) return next;
     sk.charges = (sk.charges ?? 1) - 1;
     sk.cooldown = sk.maxCooldown;
-    const heal = Math.round(stats.maxHp * 0.45);
+    const evolved = getEvolvedSkillInfo('flask', next.talents);
+    const heal = Math.round(stats.maxHp * evolved.healPct);
     next.hp = Math.min(stats.maxHp, next.hp + heal);
-    addFloating(next, makeFloat(`+${heal} 生命`, '#69db7c', 50, 60, 'md', 0.9));
+    addFloating(next, makeFloat(`${evolved.name} +${heal}`, '#69db7c', 50, 60, 'md', 0.9));
     return next;
   }
 
@@ -617,10 +648,15 @@ export function useSkill(
     sk.cooldown = sk.maxCooldown;
     next.stamina = 100;
     next.playerBlockAnim = 0.35;
+    const evolved = getEvolvedSkillInfo('ward', next.talents);
+    if (evolved.healPct > 0) {
+      const heal = Math.round(stats.maxHp * evolved.healPct);
+      next.hp = Math.min(stats.maxHp, next.hp + heal);
+    }
     if (next.enemy && next.enemy.windupTimer > 0) {
       triggerPlayerBlock(next, true);
     } else {
-      addFloating(next, makeFloat('架勢全滿!', '#9bd0ff', 50, 56, 'sm', 0.8));
+      addFloating(next, makeFloat(`${evolved.name}!`, '#9bd0ff', 50, 56, 'sm', 0.85));
     }
     return next;
   }
@@ -628,12 +664,13 @@ export function useSkill(
   if (skillId === 'cleave' && next.enemy && next.enemy.state === 'fighting') {
     sk.cooldown = sk.maxCooldown;
     next.playerSwingAnim = 0.32;
-    const dmg = Math.round(stats.atk * 1.85 * (0.95 + rng() * 0.1));
+    const evolved = getEvolvedSkillInfo('cleave', next.talents);
+    const dmg = Math.round(stats.atk * evolved.powerMult * (0.95 + rng() * 0.1));
     next.enemy.hp -= dmg;
     next.enemy.hitFlashTimer = 0.16;
     next.hitstopTimer = Math.max(next.hitstopTimer, 0.06);
     next.screenShakeTimer = Math.max(next.screenShakeTimer, 0.18);
-    addFloating(next, makeFloat(`裂魂! ${dmg}`, '#ff922b', 50, 32, 'comic', 0.95));
+    addFloating(next, makeFloat(`${evolved.name}! ${dmg}`, '#ff922b', 50, 32, 'comic', 0.95));
     if (next.enemy.hp <= 0) {
       next.enemy.hp = 0;
       handleEnemyKilled(next, rng);
@@ -714,6 +751,29 @@ export function equipItem(state: GameState, itemId: string): GameState {
   return next;
 }
 
+/** 依目前 autoEquipPriority（戰力優先 / 套裝優先）一鍵換上背包內最佳裝備 */
+export function autoEquipBestFromInventory(state: GameState): GameState {
+  let next = state;
+  const sortedCandidates = [...state.inventory].sort((a, b) => {
+    if (state.autoEquipPriority === 'set') {
+      const aSet = a.rarity === 'set' ? 1 : 0;
+      const bSet = b.rarity === 'set' ? 1 : 0;
+      if (aSet !== bSet) return bSet - aSet;
+    }
+    return b.power - a.power;
+  });
+
+  for (const candidate of sortedCandidates) {
+    const stillInInv = next.inventory.some((i) => i.id === candidate.id);
+    if (!stillInInv) continue;
+    const current = next.equipped[candidate.slot];
+    if (shouldAutoEquip(candidate, current, next.autoEquipPriority)) {
+      next = equipItem(next, candidate.id);
+    }
+  }
+  return next;
+}
+
 export function salvageItem(state: GameState, itemId: string): GameState {
   const idx = state.inventory.findIndex((i) => i.id === itemId);
   if (idx === -1) return state;
@@ -730,10 +790,15 @@ export function upgradeTalent(state: GameState, talentId: string): GameState {
   const cost = getTalentCost(def, rank);
   if (state.souls < cost) return state;
 
+  const nextTalents = { ...state.talents, [talentId]: rank + 1 };
   const next: GameState = {
     ...state,
     souls: state.souls - cost,
-    talents: { ...state.talents, [talentId]: rank + 1 },
+    talents: nextTalents,
+    skills: state.skills.map((sk) => ({
+      ...sk,
+      name: getEvolvedSkillInfo(sk.id, nextTalents).name,
+    })),
   };
   const stats = computeDerivedStats(next);
   if (talentId === 'iron_will') {
@@ -878,6 +943,60 @@ export function applyOfflineProgress(state: GameState, nowMs: number): GameState
       distanceM: distGain,
     },
     lastSavedAt: nowMs,
+  };
+}
+
+export function getFlaskPrice(stage: number): number {
+  return 25 + Math.max(1, stage) * 10;
+}
+
+export function jumpToStageBoss(state: GameState, rng: () => number): GameState {
+  if (state.phase === 'dead' || state.phase === 'event' || state.phase === 'merchant') {
+    return state;
+  }
+  if (state.enemy?.category === 'boss') {
+    return state;
+  }
+  const boss = spawnEnemy(state.biome, state.stage, true, rng);
+  boss.approachProgress = 1;
+  boss.state = 'fighting';
+
+  const next: GameState = {
+    ...state,
+    phase: 'combat',
+    enemy: boss,
+    playerAttackTimer: 0.35,
+    floatingTexts: [...state.floatingTexts],
+  };
+  addFloating(next, makeFloat(`直面第 ${next.stage} 層 BOSS!`, '#ff6b1a', 50, 30, 'comic', 1.1));
+  return next;
+}
+
+export function buyFlaskFromMerchant(state: GameState): GameState {
+  if (state.phase !== 'merchant') return state;
+  const flask = state.skills.find((s) => s.id === 'flask');
+  if (!flask) return state;
+  const maxC = flask.maxCharges ?? 3;
+  const curC = flask.charges ?? 0;
+  if (curC >= maxC) return state;
+
+  const price = getFlaskPrice(state.stage);
+  if (state.gold < price) return state;
+
+  return {
+    ...state,
+    gold: state.gold - price,
+    skills: state.skills.map((s) =>
+      s.id === 'flask' ? { ...s, charges: Math.min(maxC, curC + 1) } : s
+    ),
+  };
+}
+
+export function leaveMerchant(state: GameState): GameState {
+  if (state.phase !== 'merchant') return state;
+  return {
+    ...state,
+    phase: 'walking',
   };
 }
 

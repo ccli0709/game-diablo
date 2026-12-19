@@ -103,11 +103,11 @@ export function computeDerivedStats(state: GameState): DerivedStats {
   const exec = state.talents.executioner ?? 0;
 
   atkPct += brutalEdge * 12;
-  blockPower += bastion * 6;
+  blockPower += bastion * 4;
   fireBonus += ember * 10;
   goldBonus += plunder * 15;
   soulBonus += plunder * 15;
-  critChance += exec * 3;
+  critChance += exec * 2;
   critMult += exec * 0.08;
 
   const maxHp = Math.round(hpFlat * (1 + ironWill * 0.15) * (1 + hpPctBonus / 100));
@@ -117,9 +117,9 @@ export function computeDerivedStats(state: GameState): DerivedStats {
     maxHp,
     atk,
     def: Math.round(defFlat * (1 + defPctBonus / 100)),
-    critChance: Math.min(75, Math.max(0, critChance)),
+    critChance: Math.min(80, Math.max(0, critChance)),
     critMult,
-    blockPower: Math.min(85, Math.max(10, blockPower)),
+    blockPower: Math.min(88, Math.max(10, blockPower)),
     attackSpeed: Math.min(2.8, Math.max(0.55, attackSpeed)),
     bleedDps,
     fireBonus,

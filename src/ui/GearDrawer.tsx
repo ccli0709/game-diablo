@@ -56,6 +56,7 @@ export const GearDrawer: React.FC = () => {
   const setAutoSalvage = useGameStore((s) => s.setAutoSalvage);
   const toggleAutoEquip = useGameStore((s) => s.toggleAutoEquip);
   const setAutoEquipPriority = useGameStore((s) => s.setAutoEquipPriority);
+  const oneClickEquip = useGameStore((s) => s.oneClickEquip);
 
   const stats = computeDerivedStats(game);
   const activeSets = getActiveSets(game.equipped);
@@ -267,6 +268,14 @@ export const GearDrawer: React.FC = () => {
                 onClick={() => setAutoEquipPriority('set')}
               >
                 套裝優先
+              </button>
+              <button
+                type="button"
+                className="mini-btn primary auto-equip-now-btn"
+                onClick={oneClickEquip}
+                title={`依「${game.autoEquipPriority === 'set' ? '套裝優先' : '戰力優先'}」一鍵裝備`}
+              >
+                一鍵裝備
               </button>
             </div>
 

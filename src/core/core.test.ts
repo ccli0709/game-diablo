@@ -9,6 +9,10 @@ import {
   toggleLockItem,
   registerToCodex,
   countLockedItems,
+  jumpToStageBoss,
+  buyFlaskFromMerchant,
+  leaveMerchant,
+  autoEquipBestFromInventory,
 } from '../engine/gameEngine.ts';
 import {
   generateItem,
@@ -22,6 +26,7 @@ import {
 } from './loot.ts';
 import { getBiomeForDistance } from './enemies.ts';
 import { computeDerivedStats } from './math.ts';
+import { getEvolvedSkillInfo, getTalentTier } from './talents.ts';
 
 const fixedRng = () => 0.25;
 
@@ -155,4 +160,49 @@ test('自動裝備（戰力/套裝優先）、鎖定上限5項、死亡只留鎖
   assert.equal(reborn.inventory.length, 5);
   assert.equal(reborn.inventory.every((i) => i.locked), true);
   assert.equal(Object.keys(reborn.codex).length, 4);
+});
+
+test('天賦高上限升階與技能欄名稱同步演化', () => {
+  let s = createInitialState();
+  s = { ...s, souls: 999999 };
+  for (let i = 0; i < 20; i += 1) {
+    s = upgradeTalent(s, 'brutal_edge');
+    s = upgradeTalent(s, 'bastion_stance');
+  }
+  assert.equal(getTalentTier(s.talents.brutal_edge), 2);
+  assert.equal(getEvolvedSkillInfo('cleave', s.talents).name, '聖焰焚魂斬');
+  assert.equal(getEvolvedSkillInfo('ward', s.talents).name, '聖焰壁壘');
+  const cleaveSkill = s.skills.find((sk) => sk.id === 'cleave');
+  const wardSkill = s.skills.find((sk) => sk.id === 'ward');
+  assert.equal(cleaveSkill?.name, '聖焰焚魂斬');
+  assert.equal(wardSkill?.name, '聖焰壁壘');
+});
+
+test('直接跳層BOSS、打敗BOSS出現商人購買血瓶與營地自動血瓶門檻', () => {
+  let s = createInitialState();
+  s = { ...s, stage: 3, gold: 500 };
+  s = jumpToStageBoss(s, fixedRng);
+  assert.equal(s.phase, 'combat');
+  assert.equal(s.enemy?.category, 'boss');
+
+  // 模擬打敗 Boss 進入商人
+  s = { ...s, phase: 'merchant', skills: s.skills.map((sk) => (sk.id === 'flask' ? { ...sk, charges: 1 } : sk)) };
+  s = buyFlaskFromMerchant(s);
+  assert.equal(s.skills.find((sk) => sk.id === 'flask')?.charges, 2);
+  assert.ok(s.gold < 500);
+  s = leaveMerchant(s);
+  assert.equal(s.phase, 'walking');
+});
+
+test('一鍵裝備依戰力優先與套裝優先正確換裝', () => {
+  let s = createInitialState();
+  const strongNormalHelm = { ...generateItem(3, fixedRng, { slot: 'helmet' }), id: 'helm_norm', rarity: 'normal' as const, power: 300 };
+  const midSetHelm = { ...generateItem(2, fixedRng, { slot: 'helmet' }), id: 'helm_set', rarity: 'set' as const, setId: 'iron_oath' as const, power: 150 };
+  s = { ...s, autoEquipPriority: 'power', inventory: [midSetHelm, strongNormalHelm] };
+
+  const byPower = autoEquipBestFromInventory(s);
+  assert.equal(byPower.equipped.helmet?.id, 'helm_norm');
+
+  const bySet = autoEquipBestFromInventory({ ...s, autoEquipPriority: 'set' });
+  assert.equal(bySet.equipped.helmet?.id, 'helm_set');
 });

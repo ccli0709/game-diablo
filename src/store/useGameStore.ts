@@ -1,9 +1,13 @@
 import { create } from 'zustand';
 import {
   applyOfflineProgress,
+  autoEquipBestFromInventory,
+  buyFlaskFromMerchant,
   chooseNodeEvent,
   createInitialState,
   equipItem,
+  jumpToStageBoss,
+  leaveMerchant,
   manualParryOrStrike,
   registerToCodex,
   reincarnateRun,
@@ -15,7 +19,7 @@ import {
   useSkill,
 } from '../engine/gameEngine.ts';
 import { clearSavedState, loadSavedState, persistState } from '../engine/save.ts';
-import type { AutoEquipPriority, EquipSlot, GameState, Rarity } from '../core/types.ts';
+import type { AutoEquipPriority, AutoEventChoice, AutoFlaskMode, EquipSlot, GameState, Rarity } from '../core/types.ts';
 
 export type ActiveTab = 'battle' | 'gear' | 'talent' | 'camp';
 
@@ -38,6 +42,12 @@ interface GameStore {
   toggleAutoBlock: () => void;
   toggleAutoEquip: () => void;
   setAutoEquipPriority: (priority: AutoEquipPriority) => void;
+  oneClickEquip: () => void;
+  setAutoEventChoice: (choice: AutoEventChoice) => void;
+  setAutoFlaskMode: (mode: AutoFlaskMode) => void;
+  jumpToBoss: () => void;
+  buyFlask: () => void;
+  closeMerchant: () => void;
   toggleLock: (itemId: string) => void;
   registerCodex: (itemId: string) => void;
   togglePowerSave: () => void;
@@ -148,6 +158,42 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   setAutoEquipPriority: (priority) => {
     set((s) => ({ game: { ...s.game, autoEquipPriority: priority } }));
+  },
+
+  oneClickEquip: () => {
+    set((s) => {
+      const next = autoEquipBestFromInventory(s.game);
+      void persistState(next);
+      return { game: next };
+    });
+  },
+
+  setAutoEventChoice: (choice) => {
+    set((s) => {
+      const next = { ...s.game, autoEventChoice: choice };
+      void persistState(next);
+      return { game: next };
+    });
+  },
+
+  setAutoFlaskMode: (mode) => {
+    set((s) => {
+      const next = { ...s.game, autoFlaskMode: mode };
+      void persistState(next);
+      return { game: next };
+    });
+  },
+
+  jumpToBoss: () => {
+    set((s) => ({ game: jumpToStageBoss(s.game, Math.random) }));
+  },
+
+  buyFlask: () => {
+    set((s) => ({ game: buyFlaskFromMerchant(s.game) }));
+  },
+
+  closeMerchant: () => {
+    set((s) => ({ game: leaveMerchant(s.game) }));
   },
 
   toggleLock: (itemId) => {

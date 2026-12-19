@@ -26,6 +26,8 @@ import { CodeTag } from './ui/CodeTag.tsx';
 import { BIOMES } from './core/enemies.ts';
 import { RARITY_COLOR } from './core/loot.ts';
 import { computeDerivedStats } from './core/math.ts';
+import { getEvolvedSkillInfo, getTalentTierMeta } from './core/talents.ts';
+import { getFlaskPrice } from './engine/gameEngine.ts';
 import { EnvironmentCanvas } from './renderer/EnvironmentCanvas.tsx';
 import { EnemyRig } from './renderer/EnemyRig.tsx';
 import { FirstPersonHands } from './renderer/FirstPersonHands.tsx';
@@ -46,8 +48,20 @@ export const App: React.FC = () => {
   const reincarnate = useGameStore((s) => s.reincarnate);
   const togglePowerSave = useGameStore((s) => s.togglePowerSave);
   const dismissOfflineBanner = useGameStore((s) => s.dismissOfflineBanner);
+  const jumpToBoss = useGameStore((s) => s.jumpToBoss);
+  const buyFlask = useGameStore((s) => s.buyFlask);
+  const closeMerchant = useGameStore((s) => s.closeMerchant);
 
   const [timeSec, setTimeSec] = useState(0);
+
+  // 離線通知 5 秒後自動淡出並清除
+  useEffect(() => {
+    if (!game.lastOfflineGain) return;
+    const timer = window.setTimeout(() => {
+      dismissOfflineBanner();
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [game.lastOfflineGain, dismissOfflineBanner]);
   const [adminConfig, setAdminConfig] = useState<AdminConfig>(() =>
     createDefaultAdminConfig()
   );
@@ -233,6 +247,19 @@ export const App: React.FC = () => {
           </div>
         )}
 
+        {/* 直接跳到該層 BOSS 按鈕 */}
+        {(game.phase === 'walking' || game.phase === 'combat') &&
+          game.enemy?.category !== 'boss' && (
+            <button
+              type="button"
+              className="jump-boss-btn"
+              onClick={jumpToBoss}
+              title={`直接跳到第 ${game.stage} 層 BOSS 戰`}
+            >
+              <Skull size={13} /> 挑戰層{game.stage} BOSS
+            </button>
+          )}
+
         {/* 可動敵人層（一般 2D 骨骼 / Boss 類 Live2D 微轉） */}
         <EnemyRig enemy={game.enemy} timeSec={timeSec} />
 
@@ -292,6 +319,40 @@ export const App: React.FC = () => {
           </div>
         )}
 
+        {/* 打敗 BOSS 後的黑市商人（購買血瓶） */}
+        {game.phase === 'merchant' && (() => {
+          const flask = game.skills.find((s) => s.id === 'flask');
+          const curCharges = flask?.charges ?? 0;
+          const maxCharges = flask?.maxCharges ?? 3;
+          const price = getFlaskPrice(game.stage);
+          const canBuy = curCharges < maxCharges && game.gold >= price;
+          return (
+            <div className="event-overlay">
+              <div className="event-heading">戰後行腳商人</div>
+              <div className="merchant-sub">
+                擊敗了強敵！需要補充血瓶再繼續前進嗎？
+                <br />
+                目前血瓶：{curCharges} / {maxCharges} · 金幣：{game.gold}G
+              </div>
+              <div className="merchant-actions">
+                <button
+                  className="comic-btn warn"
+                  disabled={!canBuy}
+                  onClick={buyFlask}
+                >
+                  <FlaskConical size={15} />
+                  {curCharges >= maxCharges
+                    ? '血瓶已滿'
+                    : `購買血瓶 +1 (${price}G)`}
+                </button>
+                <button className="comic-btn" onClick={closeMerchant}>
+                  繼續征途
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* 死後輪迴遮罩 */}
         {game.phase === 'dead' && (
           <div className="dead-overlay">
@@ -319,6 +380,7 @@ export const App: React.FC = () => {
           <CodeTag enabled={showCode} label="第一人稱雙手" path="src/renderer/FirstPersonHands.tsx" position="tl" />
           <FirstPersonHands
             equipped={game.equipped}
+            talents={game.talents}
             walkScroll={game.walkScroll}
             isWalking={isWalking}
             swingAnim={game.playerSwingAnim}
@@ -373,6 +435,14 @@ export const App: React.FC = () => {
         {(['ward', 'flask', 'cleave'] as const).map((id) => {
           const sk = game.skills.find((s) => s.id === id);
           if (!sk) return null;
+          const evolved = getEvolvedSkillInfo(id, game.talents);
+          const tierMeta = getTalentTierMeta(
+            id === 'cleave'
+              ? (game.talents.brutal_edge ?? 0)
+              : id === 'ward'
+                ? (game.talents.bastion_stance ?? 0)
+                : (game.talents.iron_will ?? 0)
+          );
           const onCd = sk.cooldown > 0;
           const emptyFlask = sk.id === 'flask' && (sk.charges ?? 0) <= 0;
           const disabled = onCd || emptyFlask || game.phase !== 'combat';
@@ -380,14 +450,15 @@ export const App: React.FC = () => {
             <button
               key={sk.id}
               className={`skill-btn ${onCd ? 'cooling' : ''}`}
+              style={evolved.tier > 0 ? { borderColor: tierMeta.color } : undefined}
               disabled={disabled}
               onClick={() => triggerSkill(sk.id)}
             >
-              {sk.id === 'cleave' && <Sword size={18} />}
-              {sk.id === 'ward' && <Shield size={18} />}
-              {sk.id === 'flask' && <FlaskConical size={18} />}
-              <span className="skill-name">
-                {sk.name}
+              {sk.id === 'cleave' && <Sword size={18} color={evolved.tier > 0 ? tierMeta.color : undefined} />}
+              {sk.id === 'ward' && <Shield size={18} color={evolved.tier > 0 ? tierMeta.color : undefined} />}
+              {sk.id === 'flask' && <FlaskConical size={18} color={evolved.tier > 0 ? tierMeta.color : undefined} />}
+              <span className="skill-name" style={evolved.tier > 0 ? { color: tierMeta.color } : undefined}>
+                {evolved.name}
                 {sk.charges !== undefined ? ` (${sk.charges})` : ''}
               </span>
               {onCd && <span className="cd-mask">{sk.cooldown.toFixed(1)}s</span>}
