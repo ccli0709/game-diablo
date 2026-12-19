@@ -1,144 +1,106 @@
 # 灰燼行者（game-diablo）專案規格書 SPEC
 
-> 版本：v0.1.0（MVP 可玩垂直切片＋全系統骨架）  
-> 更新日期：2026-12-15
+> 版本：v0.2.0（無限輪迴打寶循環＋完整系統）  
+> 更新日期：2026-12-19
 
 ---
 
-## 1. 遊戲定位
+## 1. 核心設計理念：無限輪迴升級・打寶循環
 
-- **平台與版面**：手機豎屏優先（9:16，最大寬度 `430px` 置中顯示），純網頁即開即玩。
-- **視角與題材**：第一人稱視角、中古世紀暗黑奇幻。
-- **美術風格**：偏暗黑漫畫風格（*Darkest Dungeon* / *Hellboy* / 粗墨線高反差方向），低飽和黑/灰/褐基底搭配高飽和血紅、聖火橘、稀有度強調色。
-- **核心體驗**：**80% 自動放置推進 + 20% 高回報主動介入**。主角持續向前行走，每次遭遇一名敵人（人類、野獸、Boss），畫面底部常駐第一人稱雙手與所持裝備。
+本遊戲以 **「無限輪迴 × 高風險打寶 × 永久累積」** 為核心驅動力：
+
+```text
+[持續推進打怪掉寶] ──▶ [自動裝備/分解/鎖定核心裝]
+         │                             │
+         ▼                             ▼
+[遇強敵/Boss 力竭死亡] ◀── [傳奇/套裝登記至裝備收藏簿]
+         │
+         ├──▶ 1. 結算本輪靈魂 ──▶ 升級永久營火天賦
+         ├──▶ 2. 裝備大洗牌（未鎖定裝備全部消失，僅保留最多 5 項鎖定裝）
+         └──▶ 3. 保留收藏簿 1/5 永久屬性與套裝/傳奇能力
+                      │
+                      ▼
+            [以更強基礎展開下一輪迴 (#cycle+1)]
+```
+
+- **為什麼要死亡噴裝＋只留 5 項鎖定＋收藏簿？**
+  - **製造打寶張力**：每次輪迴不是單調數值堆疊，玩家必須取捨「哪 5 件核心裝備要鎖定帶進下一輪」。
+  - **解決重複廢裝痛點**：打到不缺的傳奇/套裝可登記進 **裝備收藏簿**，永久取得該裝備與套裝能力的 **1/5（20%）**，讓每一次掉落都有長期價值。
+  - **配合放置便利性**：支援 **自動裝備（戰力優先 / 套裝優先）** 與 **同步五階的自動分解**，掛機不卡包。
 
 ---
 
-## 2. 9:16 豎屏版面切分
+## 2. 版面與美術風格
 
-| 區塊 | 高度比例 | 主要內容 |
-| :--- | :---: | :--- |
-| **頂欄** | `8%` | 當前環境徽章、前進距離（m）與層數、金幣、靈魂（含本輪待結算） |
-| **主戰場** | `52%` | 2.5D 透視推進通道、里程碑地標、可動敵人、頭頂血條與前搖警告、掉落光柱、漫畫飄字、玩家 HP/架勢條、分岔路事件與輪迴遮罩 |
-| **第一人稱雙手區** | `18%` | 左手副裝備（盾/火把/短刃）＋右手主武器（或雙手大劍置中），點擊觸發完美格擋或加速揮擊 |
-| **技能快捷欄** | `12%` | 裂魂斬、鐵壁格擋、血瓶（含次數與冷卻遮罩，預設可自動施放） |
-| **底部頁籤** | `10%` | `征途` / `裝備` / `天賦` / `營地` |
+### 2.1 9:16 豎屏版面切分
+- **頂欄（`8%`）**：環境徽章、前進距離（m）與層數、金幣、靈魂（含本輪待結算）、桌面後台切換入口。
+- **主戰場（`70%`）**：2.5D 視差推進通道、里程碑地標、5 層可動像素敵人、頭頂血條與前搖警告、掉落光柱、漫畫飄字、玩家 HP/架勢條、分岔路事件與輪迴遮罩，**第一人稱雙手直接透明疊加在最下方前景**。
+- **技能快捷欄（`12%`）**：由左至右為 **盾牌（鐵壁格擋）→ 血瓶 → 攻擊（裂魂斬）**。
+- **底部頁籤（`10%`）**：`征途` / `裝備` / `天賦` / `營地`。
+
+### 2.2 美術方向：暗黑中古世紀 Q 版像素 × 暗黑漫畫後期
+- **角色與武器貼圖**：採用 Q 版方頭大盔、短身短腿、1px 純黑描邊、`crispEdges` 銳利像素風格（[pixelSprites.ts](file:///d:/Repositories/game-diablo/src/renderer/pixelSprites.ts)、[pixelWeapons.ts](file:///d:/Repositories/game-diablo/src/renderer/pixelWeapons.ts)）。
+- **漫畫後期疊加**：Halftone 網點、墨水暗角（Vignette）、邊緣血跡、純黑白高反差閃幀（Impact Frame）、斜體粗描邊擬聲詞飄字、死亡斜切兩半演出（[comic.css](file:///d:/Repositories/game-diablo/src/styles/comic.css)）。
 
 ---
 
-## 3. 核心系統說明
+## 3. 核心系統進度總覽
 
 ### 3.1 2.5D 推進、里程碑地標與環境漸變
 - 實作檔案：[EnvironmentCanvas.tsx](file:///d:/Repositories/game-diablo/src/renderer/EnvironmentCanvas.tsx)、[enemies.ts](file:///d:/Repositories/game-diablo/src/core/enemies.ts)
-- **透視推進**：以 HTML5 Canvas 2D 繪製放射狀石板、加速放大的橫向刻度與兩側視差物件。
-- **三大環境循環漸變（每 150m 切換）**：
-  1. `黃昏林地`（`dusk_woods`）：枯樹剪影、暖橘血月、低環境暗度 `0.25`
-  2. `黑夜墓地`（`night_graveyard`）：墓碑/十字架剪影、冷灰月色、暗度 `0.58`
-  3. `地下鐵牢`（`iron_dungeon`）：石柱與壁燈、暗紅氛圍、高暗度 `0.82`（提升火把/驅邪價值）
-- **里程碑地標（每 100m 出現）**：`吊刑絞架` → `黑鐵城門` → `斷裂石橋` 依序從遠方放大穿過鏡頭，破除純循環背景的跑步機感。
+- **三大環境循環漸變（每 150m 切換）**：`黃昏林地` → `黑夜墓地` → `地下鐵牢`（越深越暗，提升火把/驅邪收益）。
+- **里程碑地標（每 100m 出現）**：`吊刑絞架` → `黑鐵城門` → `斷裂石橋` 依序從遠方放大穿過鏡頭。
 
-### 3.2 敵人系統與動畫折衷方案
-- 實作檔案：[EnemyRig.tsx](file:///d:/Repositories/game-diablo/src/renderer/EnemyRig.tsx)、[enemies.ts](file:///d:/Repositories/game-diablo/src/core/enemies.ts)
-- **敵人分類**：
-  - **人類**：荒野劫匪（林地）、掘墓亡兵（墓地）、鐵牢獄卒（鐵牢）
-  - **野獸**：飢餓灰狼（林地）、食腐惡犬（墓地）、地窖巨鼠（鐵牢）
-  - **Boss（每 8 殺遭遇）**：懺悔黑騎士、哭嚎典獄長
-- **動畫折衷架構**：
-  - `layered_rig`（一般人類/野獸）：2D 分層 SVG 骨架擺動（頭/軀幹/手臂/武器獨立活動、呼吸與前搖紅光）。
-  - `live2d_boss`（Boss）：類 Live2D 立體微轉、視差偏移、披風流動與發光瞳孔，已隔離渲染分支方便未來直接替換為 Live2D Cubism Web SDK。
-- **死亡演出**：斜切兩半位移動畫 + 發光刀光線 + 螢幕邊緣血跡 + 漫畫擬聲詞（`擊殺!` / `斬首!`）。
+### 3.2 敵人系統（5 層獨立可動結構・類 Live2D 視差）
+- 實作檔案：[EnemyRig.tsx](file:///d:/Repositories/game-diablo/src/renderer/EnemyRig.tsx)、[pixelSprites.ts](file:///d:/Repositories/game-diablo/src/renderer/pixelSprites.ts)
+- **5 層獨立像素結構**：`1.披風/尾`（反向慢速擺動）、`2.身體/腿`（呼吸起伏）、`3.頭部/盔`（Boss 獨立微轉＋俯仰視差＋前搖紅眼）、`4.左盾/爪`（抵擋晃動）、`5.右武/攻`（前搖高舉蓄力）。
+- **敵人分類**：人類（荒野劫匪/掘墓亡兵/鐵牢獄卒）、野獸（飢餓灰狼/食腐惡犬/地窖巨鼠）、Boss（每 8 殺遭遇：懺悔黑騎士、哭嚎典獄長）。
 
-### 3.3 第一人稱雙手與 6 種基礎武器骨架
-- 實作檔案：[FirstPersonHands.tsx](file:///d:/Repositories/game-diablo/src/renderer/FirstPersonHands.tsx)、[loot.ts](file:///d:/Repositories/game-diablo/src/core/loot.ts)
-- **基礎骨架（共用第一人稱透視，不需每把重畫）**：
-  - 主武器：`sword`（單手劍）、`axe`（戰斧）、`mace`（釘頭錘）、`staff`（雙手法杖）、`greatsword`（雙手大劍）
-  - 副裝備：`shield`（盾牌）、`dagger`（短刃）、`torch`（火把/聖徽）
-- **低成本階級差異化**：透過 `metalTint`、`accentTint`、`glowColor`、發光符文數（`runeTier` 0~3）與小掛件（`skull` / `chain` / `feather` / `seal`）表現稀有度成長。
-- **雙手即 UI**：
-  - 走路時套用 Lissajous 8 字形晃動。
-  - 架勢值低於 `35` 時，盾牌出現明顯**裂紋**。
-  - 完美格擋後，主武器**發紅發光**提示「暴擊就緒」。
-  - 裝備火把時，火焰持續明滅並擴張戰場暖光半徑。
+### 3.3 第一人稱雙手區與 9 欄裝備分類
+- 實作檔案：[FirstPersonHands.tsx](file:///d:/Repositories/game-diablo/src/renderer/FirstPersonHands.tsx)
+- **9 種裝備欄位**：
+  - 武器類：`mainHand`（主武器：單手劍/斧/錘，或雙手大劍/巨斧/巨錘/長戟/法杖）
+  - 副手類：`offHand`（盾牌/短刃/火把）
+  - 頭部類：`helmet`（頭盔）、`circlet`（頭飾）
+  - 防具類：`armor`（盔甲）、`gloves`（手套，品質顏色直接反映在第一人稱像素手套上）、`belt`（腰帶）、`boots`（鞋子）
+  - 飾品類：`relic`（遺物）
+- **雙手區狀態與互動**：8 字走路晃動、低架勢盾牌像素裂紋、暴擊就緒武器發紅、穿戴狀態列徽章；點擊雙手區可觸發完美格擋（85ms 頓幀＋反擊暴擊）或加速普攻。
 
-### 3.4 戰鬥節奏：放置 + 高回報完美格擋
-- 實作檔案：[gameEngine.ts](file:///d:/Repositories/game-diablo/src/engine/gameEngine.ts)
-- **自動放置**：自動往前走、遭遇敵人急煞交戰、自動普攻、可開關自動技能與自動普通格擋。
-- **紅光前搖與完美格擋**：
-  - 敵人每次攻擊前進入 `0.70s ~ 1.15s` 的紅光前搖（雙眼/武器泛紅 + `! 點擊格擋 !` 提示）。
-  - 玩家手動點擊雙手區（或按下「鐵壁格擋」）：觸發 **85ms 頓幀（Hitstop）**、**純黑白高反差閃幀（Impact Frame）**、螢幕震動、`CLANG! 完美格擋` 漫畫擬聲詞、敵人架勢崩解暈眩 `0.85s`、回复架勢 `22` 並讓下次攻擊**強制暴擊**。
-- **路線抉擇節點事件**：每完成 3 場戰鬥，出現 2 個分岔路選項卡片（`殘破血祭壇`、`染血寶箱`、`餘燼營火`、`哭泣石碑`、`遺骸行囊`），由玩家單手選擇。
+### 3.4 Diablo 五階品質、物品等級預算與傳奇/套裝
+- 實作檔案：[loot.ts](file:///d:/Repositories/game-diablo/src/core/loot.ts)、[math.ts](file:///d:/Repositories/game-diablo/src/core/math.ts)、[gameEngine.ts](file:///d:/Repositories/game-diablo/src/engine/gameEngine.ts)
+- **五階品質**：白色普通（0 詞綴）→ 藍色魔法（1~2 詞綴）→ 黃色稀有（3~4 詞綴）→ 橘色傳奇（3~4 詞綴＋專屬特效）→ 綠色套裝（2~3 詞綴＋2/3 件套裝加成）。
+- **物品等級（`ilvl`）詞綴預算**：`ilvl` 越高，基礎屬性與詞綴 Roll 區間越高（顯示 `[min-max]` 預算）。
+- **4 種傳奇特效**：`處決之刃`（低血增傷 +40%）、`荊棘聖壁`（格擋反彈 90% 攻）、`餘燼爆裂`（暴擊 35% 火爆）、`血誓`（低血吸血 +8%/攻速 +18%）。
+- **2 大套裝**：`鐵誓守衛`（防禦/生命/格擋/暴傷）、`灰燼屠戮者`（攻擊/暴率/流血/流血增傷）。
 
-### 3.5 Diablo 式裝備、詞綴、流派與掉落光柱
-- 實作檔案：[loot.ts](file:///d:/Repositories/game-diablo/src/core/loot.ts)、[GearDrawer.tsx](file:///d:/Repositories/game-diablo/src/ui/GearDrawer.tsx)
-- **4 階稀有度**：破舊（`normal`）→ 魔法（`magic`）→ 稀有（`rare`）→ 暗金（`legendary`），對應不同詞綴數量（0 / 1 / 2 / 3）。
-- **詞綴池**：攻擊力、傷害%、生命、防禦、暴擊率、暴傷、格擋減傷、攻速、流血 DPS、驅邪火傷%、吸血%、靈魂加成%。
-- **雙手流派偵測**：
-  - `誓約盾反流`（主手 + 盾）：格擋 +18%、暴擊 +2%
-  - `雙持流血流`（單手 + 短刃）：攻速 +28%、暴擊 +8%
-  - `巨刃破甲流`（雙手大劍）：傷害 +22%、暴擊 +6%
-  - `聖火驅邪流`（主手 + 火把）：火傷 +30%、格擋 +6%、傷害 +8%
-  - `深淵秘法流`（法杖）：火傷 +25%、暴擊 +10%、傷害 +15%
-- **暗黑掉落光柱**：魔法以上裝備掉落時顯示垂直色光光柱與裝備名稱。
-- **自動分解**：可設定 `關閉` / `≤破舊` / `≤魔法` / `≤稀有`，低於等於門檻且戰力不超過已裝備欄位的掉落會自動轉成金幣。
+### 3.5 自動裝備、鎖定機制（上限 5 項）與裝備收藏簿
+- 實作檔案：[GearDrawer.tsx](file:///d:/Repositories/game-diablo/src/ui/GearDrawer.tsx)、[gameEngine.ts](file:///d:/Repositories/game-diablo/src/engine/gameEngine.ts)
+- **自動裝備**：支援開關與切換 **「戰力優先」** / **「套裝優先」**；掉落先判斷自動裝備，再對換下或未穿的裝備執行自動分解。
+- **自動分解同步**：支援全五階（`關閉` / `≤普通` / `≤魔法` / `≤稀有` / `≤傳奇` / `≤套裝`），且**已鎖定裝備絕不自動分解**。
+- **鎖定裝備（上限 5 項）**：
+  - 涵蓋已裝備與背包共最多鎖定 5 項。
+  - 手動販賣/分解已鎖定裝備時，系統跳出警告視窗確認。
+  - **死亡重生（輪迴）後未鎖定裝備全部消失，只保留被鎖定的裝備**。
+- **裝備收藏簿（永久 1/5 加成）**：
+  - `傳奇` 與 `套裝` 可登記進收藏簿（不消耗原裝備，輪迴不消失）。
+  - 永久獲得登記裝備基礎屬性的 **1/5（20%）**、傳奇特效強度的 **1/5**，以及套裝登記達 2/3 件時的 **全套加成 1/5**。
 
-### 3.6 死後輪迴、營火天賦與省電掛機
+### 3.6 營火天賦、輪迴與離線掛機
 - 實作檔案：[talents.ts](file:///d:/Repositories/game-diablo/src/core/talents.ts)、[TalentDrawer.tsx](file:///d:/Repositories/game-diablo/src/ui/TalentDrawer.tsx)、[CampDrawer.tsx](file:///d:/Repositories/game-diablo/src/ui/CampDrawer.tsx)
-- **死後輪迴**：死亡時將本輪 `pendingSouls` 結算入永久 `souls`，玩家可先點天賦再展開下一輪迴（`cycle + 1`），保留所有已購天賦與裝備。
-- **6 項永久靈魂天賦**：鋼鐵意志（HP）、殘酷開鋒（傷害）、堡壘架勢（格擋）、聖火油脂（火傷）、掠奪者（金幣/靈魂）、劊子手（暴擊/暴傷）。
-- **省電黑屏掛機模式**：營地內可切換，畫面僅留極簡進度與血條，點擊螢幕任意處喚醒。
-- **離線收益**：依 `lastSavedAt` 自動計算離線推進距離、金幣與靈魂（門檻 30 秒，上限 8 小時）。
+- 6 項永久靈魂天賦（鋼鐵意志、殘酷開鋒、堡壘架勢、聖火油脂、掠奪者、劊子手）。
+- 支援**省電黑屏掛機模式**與最長 **8 小時離線收益**（IndexedDB 自動存檔）。
+
+### 3.7 滿版桌面後台管理系統（`#/admin`）
+- 實作檔案：[AdminConsole.tsx](file:///d:/Repositories/game-diablo/src/ui/AdminConsole.tsx)、[adminConfig.ts](file:///d:/Repositories/game-diablo/src/core/adminConfig.ts)
+- **手機瀏覽器攔截**：行動裝置或視窗寬度 `< 768px` 跳出警告並阻止進入。
+- **可編輯內容**：敵人屬性/新增刪除、武器骨架數值/名稱池、全域掉落率、Base64 自訂貼圖覆寫、JSON 匯入匯出、還原預設。
+- **5 層拆件匯出**：可匯出「5 層獨立像素分開並排」的 `*_5layers.svg` / `*_5layers.png`，方便依原始尺寸重繪。
+- **畫面程式名稱 Debug Overlay**：後台可切換開啟，在遊戲畫面各區塊浮現可點擊複製的檔案路徑標籤，方便開發對焦討論。
 
 ---
 
-## 4. 檔案結構總覽
+## 4. 部署與驗證狀態
 
-```text
-game-diablo/
-├── index.html
-├── package.json
-├── tsconfig.json
-├── vite.config.ts
-├── TechStack.md
-├── SPEC.md
-└── src/
-    ├── main.tsx
-    ├── App.tsx
-    ├── styles/
-    │   └── comic.css
-    ├── core/
-    │   ├── types.ts
-    │   ├── loot.ts
-    │   ├── enemies.ts
-    │   ├── talents.ts
-    │   ├── math.ts
-    │   └── core.test.ts
-    ├── engine/
-    │   ├── gameEngine.ts
-    │   └── save.ts
-    ├── store/
-    │   └── useGameStore.ts
-    ├── renderer/
-    │   ├── EnvironmentCanvas.tsx
-    │   ├── EnemyRig.tsx
-    │   └── FirstPersonHands.tsx
-    └── ui/
-        ├── GearDrawer.tsx
-        ├── TalentDrawer.tsx
-        └── CampDrawer.tsx
-```
-
----
-
-## 5. 目前驗證狀態
-
-- **單元測試（`npm test`）**：6/6 通過（涵蓋衍生數值計算、環境生物群系切換、雙手武器卸下副手、自動分解條件、走路遭遇進入戰鬥、天賦升級與輪迴保留）。
-- **型別檢查與生產建置（`npm run build`）**：`tsc -b` 0 錯誤，Vite 打包完成（主 bundle gzip `85.78 kB`）。
-
----
-
-## 6. 建議下一階段迭代
-
-1. **Web Audio 程序化音效**：揮砍、格擋 `CLANG!` 金屬共鳴、暴擊重音、掉落光柱清脆叮聲。
-2. **正式美術接入**：將 `EnemyRig.tsx` 的 `live2d_boss` 分支替換為 Cubism SDK，`layered_rig` 替換為 Spine Web Player。
-3. **裝備強化 / 詞綴重鑄與鐵匠營地**：消耗金幣消耗品提升暗黑後期循環深度。
-4. **Capacitor 打包**：實測手機真機觸控震動回饋（Haptics）與鎖屏背景掛機恢復。
+- **GitHub Pages 自動部署**：已設定 [.github/workflows/deploy.yml](file:///d:/Repositories/game-diablo/.github/workflows/deploy.yml)（`upload-pages-artifact@v4` + `deploy-pages@v4`）與 [.gitignore](file:///d:/Repositories/game-diablo/.gitignore)，搭配 `vite.config.ts` 的 `base: './'` 與 Hash Routing。
+- **單元測試（`npm test`）**：**8/8 通過**（涵蓋衍生數值、環境切換、雙手武器、自動分解、自動裝備戰力/套裝優先、鎖定 5 項上限與死亡噴裝保留、收藏簿 1/5 加成、天賦與輪迴）。
+- **生產建置（`npm run build`）**：`tsc -b && vite build` 0 錯誤通過（主 bundle gzip `99.76 kB`）。
